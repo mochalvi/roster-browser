@@ -6,7 +6,7 @@
 </div>
 
 <div align="center">
-  <img src="docs/screenshot.jpg" alt="Roster Browser — account dashboard (demo data)" width="820" />
+  <img src="docs/screenshot.png" alt="Roster Browser — account dashboard (demo data)" width="880" />
   <p><sub>Demo data — real accounts are not shown. · Data contoh — bukan akun asli.</sub></p>
   <p>
     <a href="https://github.com/mochalvi/roster-browser/releases/latest"><strong>⬇️ Download for Windows</strong></a>
