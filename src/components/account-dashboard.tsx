@@ -1,5 +1,6 @@
 "use client";
 
+import { invoke } from "@tauri-apps/api/core";
 import {
   open as openDialog,
   save as saveDialog,
@@ -33,6 +34,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  type AccountFilters,
+  ALL,
+  NO_FILTERS,
+  planOptions,
+  type SortKey,
+  searchTerms,
+  UNKNOWN_PLAN,
+  visibleAccounts,
+} from "@/lib/account-view";
 import {
   type AccountStatus,
   type AntigravityStatus,
@@ -48,6 +60,21 @@ import {
 } from "@/lib/accounts";
 import { translateBackendError } from "@/lib/backend-errors";
 import { showSuccessToast, showToast } from "@/lib/toast-utils";
+import type { BrowserProfile } from "@/types";
+
+const SORTS: Record<SortKey, string> = {
+  profile: "Sort: Profile",
+  email: "Sort: Email",
+  plan: "Sort: Plan",
+  antigravity: "Sort: Antigravity",
+  status: "Sort: Session",
+};
+
+const SESSIONS: Record<string, string> = {
+  active: "Active",
+  needsLogin: "Needs login",
+  unknown: "Not checked",
+};
 
 const STATUS: Record<
   AccountStatus,
@@ -99,9 +126,23 @@ export function AccountDashboard() {
   const [opening, setOpening] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [warming, setWarming] = useState(false);
+  const [profileNames, setProfileNames] = useState<Record<string, string>>({});
+  const [filters, setFilters] = useState<AccountFilters>(NO_FILTERS);
+  const [sortKey, setSortKey] = useState<SortKey>("profile");
   const { t } = useTranslation();
 
+  const setFilter = (key: keyof AccountFilters) => (value: string) =>
+    setFilters((f) => ({ ...f, [key]: value }));
+
   async function load() {
+    // Profile names label each account; a failure here only hides the labels.
+    invoke<BrowserProfile[]>("list_browser_profiles")
+      .then((profiles) =>
+        setProfileNames(
+          Object.fromEntries(profiles.map((p) => [p.id, p.name])),
+        ),
+      )
+      .catch(() => {});
     try {
       setAccounts(await listGoogleAccounts());
     } catch (e) {
@@ -223,19 +264,32 @@ export function AccountDashboard() {
     void load();
   }, []);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return accounts.filter((a) => {
-      if (problemsOnly && !needsAttention(a)) return false;
-      if (!q) return true;
-      return (
-        a.email.toLowerCase().includes(q) ||
-        (a.display_name || "").toLowerCase().includes(q) ||
-        (a.plan || "").toLowerCase().includes(q) ||
-        a.tags.some((t) => t.toLowerCase().includes(q))
-      );
-    });
-  }, [accounts, query, problemsOnly]);
+  const filtered = useMemo(
+    () =>
+      visibleAccounts(
+        problemsOnly ? accounts.filter(needsAttention) : accounts,
+        profileNames,
+        query,
+        filters,
+        sortKey,
+      ),
+    [accounts, profileNames, query, filters, sortKey, problemsOnly],
+  );
+
+  // Profiles that hold accounts, in the same name order the list uses.
+  const profileOptions = useMemo(
+    () =>
+      [...new Set(accounts.map((a) => a.profile_id))]
+        .map((id) => ({ id, name: profileNames[id] ?? id.slice(0, 8) }))
+        .sort((a, b) =>
+          a.name.localeCompare(b.name, undefined, { numeric: true }),
+        ),
+    [accounts, profileNames],
+  );
+  const plans = useMemo(() => planOptions(accounts), [accounts]);
+  const searching = searchTerms(query).length > 0;
+  const filtering =
+    searching || problemsOnly || Object.values(filters).some((v) => v !== ALL);
 
   async function onOpen(account: GoogleAccount) {
     setOpening(account.id);
@@ -257,17 +311,20 @@ export function AccountDashboard() {
         <p className="text-sm text-muted-foreground">
           {accounts.length} Google account{accounts.length === 1 ? "" : "s"}
           {problemCount > 0 ? ` · ${problemCount} need attention` : ""}
+          {filtering ? ` · showing ${filtered.length}` : ""}
         </p>
       </header>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-start gap-2">
         <div className="relative flex-1">
-          <LuSearch className="-translate-y-1/2 absolute top-1/2 left-2 size-4 text-muted-foreground" />
-          <Input
-            className="pl-8"
-            placeholder="Search email, name, or tag…"
+          <LuSearch className="absolute top-2.5 left-2 size-4 text-muted-foreground" />
+          <Textarea
+            className="max-h-32 min-h-9 resize-none py-2 pl-8"
+            rows={Math.min(4, query.split("\n").length)}
+            placeholder="Search email, name, profile or tag — several at once: separate with a comma or Enter"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            aria-label="Search accounts"
           />
         </div>
         <Button
@@ -300,6 +357,121 @@ export function AccountDashboard() {
           <LuDownload className="size-4" />
           Import
         </Button>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Select
+          value={filters.profileId}
+          onValueChange={setFilter("profileId")}
+        >
+          <SelectTrigger
+            size="sm"
+            className="h-8 w-44 text-xs"
+            aria-label="Filter by profile"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL} className="text-xs">
+              All profiles
+            </SelectItem>
+            {profileOptions.map((p) => (
+              <SelectItem key={p.id} value={p.id} className="text-xs">
+                {p.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={filters.plan} onValueChange={setFilter("plan")}>
+          <SelectTrigger
+            size="sm"
+            className="h-8 w-32 text-xs"
+            aria-label="Filter by plan"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL} className="text-xs">
+              All plans
+            </SelectItem>
+            {plans.map((plan) => (
+              <SelectItem key={plan} value={plan} className="text-xs">
+                {plan === UNKNOWN_PLAN ? "Plan not read" : plan}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
+          value={filters.antigravity}
+          onValueChange={setFilter("antigravity")}
+        >
+          <SelectTrigger
+            size="sm"
+            className="h-8 w-40 text-xs"
+            aria-label="Filter by Antigravity status"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL} className="text-xs">
+              All Antigravity
+            </SelectItem>
+            {(Object.keys(ANTIGRAVITY) as AntigravityStatus[]).map((s) => (
+              <SelectItem key={s} value={s} className="text-xs">
+                {ANTIGRAVITY[s]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={filters.session} onValueChange={setFilter("session")}>
+          <SelectTrigger
+            size="sm"
+            className="h-8 w-36 text-xs"
+            aria-label="Filter by session status"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL} className="text-xs">
+              All sessions
+            </SelectItem>
+            {Object.entries(SESSIONS).map(([value, label]) => (
+              <SelectItem key={value} value={value} className="text-xs">
+                {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={sortKey} onValueChange={(v) => setSortKey(v as SortKey)}>
+          <SelectTrigger
+            size="sm"
+            className="ml-auto h-8 w-40 text-xs"
+            aria-label="Sort accounts"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {(Object.keys(SORTS) as SortKey[]).map((k) => (
+              <SelectItem key={k} value={k} className="text-xs">
+                {SORTS[k]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {filtering && (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-8 text-xs"
+            onClick={() => {
+              setFilters(NO_FILTERS);
+              setQuery("");
+              setProblemsOnly(false);
+            }}
+          >
+            Clear
+          </Button>
+        )}
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
@@ -357,6 +529,13 @@ export function AccountDashboard() {
                   </span>
                   <span className="truncate text-muted-foreground text-xs">
                     {account.email}
+                  </span>
+                  <span
+                    className="truncate text-muted-foreground text-xs"
+                    title="The browser profile this account is signed in to, and its position there"
+                  >
+                    Profile: {profileNames[account.profile_id] ?? "—"} · #
+                    {account.authuser_index + 1}
                   </span>
                   {account.tags.length > 0 && (
                     <div className="mt-1 flex flex-wrap gap-1">
