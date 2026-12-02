@@ -103,6 +103,9 @@ export function repack(appImage) {
       return;
     }
     for (const file of removed) rmSync(file);
+    // The extracted tree keeps 0700 directories, and appimagetool refuses an
+    // AppDir other users cannot read (they would get "Permission denied").
+    run("chmod", ["-R", "a+rX", appDir]);
 
     // appimagetool writes the .zsync file into the folder it runs in, so the
     // new one replaces the one Tauri's run left.
