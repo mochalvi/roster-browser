@@ -117,6 +117,7 @@ mod tests {
         tags: vec!["klien-a".to_string()],
         note: None,
         plan: None,
+        plan_checked_at: None,
         antigravity: Default::default(),
         antigravity_since: None,
       }],

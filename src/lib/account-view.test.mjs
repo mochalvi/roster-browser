@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   NO_FILTERS,
+  planIsStale,
   planOptions,
   searchTerms,
   visibleAccounts,
@@ -19,6 +20,7 @@ const acct = (email, profile_id, authuser_index, extra = {}) => ({
   tags: [],
   note: null,
   plan: "Pro",
+  plan_checked_at: null,
   antigravity: "Normal",
   antigravity_since: null,
   ...extra,
@@ -124,4 +126,27 @@ test("each sort key, with profile order breaking ties", () => {
 
 test("plan filter options list what exists, highest plan first", () => {
   assert.deepEqual(planOptions(list), ["Ultra", "Pro", "Free", "unknown"]);
+});
+
+test("a plan the latest Sync did not read is stale", () => {
+  const synced = { last_refresh: 9, plan_checked_at: 9 };
+  assert.equal(planIsStale(acct("a@gmail.com", "p", 0, synced)), false);
+  assert.equal(
+    planIsStale(
+      acct("a@gmail.com", "p", 0, { last_refresh: 9, plan_checked_at: 5 }),
+    ),
+    true,
+    "kept from an older Sync",
+  );
+  assert.equal(
+    planIsStale(acct("a@gmail.com", "p", 0, { last_refresh: 9 })),
+    true,
+    "stored before read times were kept",
+  );
+  assert.equal(
+    planIsStale(acct("a@gmail.com", "p", 0, { plan: null, last_refresh: 9 })),
+    false,
+    "no plan shows as unread, not stale",
+  );
+  assert.equal(planIsStale(acct("a@gmail.com", "p", 0)), false, "never synced");
 });

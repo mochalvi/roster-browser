@@ -82,6 +82,11 @@ pub struct GoogleAccount {
   /// ...), or "Free" when it shows none. `None` until a Sync could read it.
   #[serde(default)]
   pub plan: Option<String>,
+  /// When `plan` was last actually read from Google. A Sync that cannot read
+  /// it keeps the old plan but not this time, so the UI can tell the plan was
+  /// not confirmed by the latest Sync (`plan_checked_at != last_refresh`).
+  #[serde(default)]
+  pub plan_checked_at: Option<u64>,
   #[serde(default)]
   pub antigravity: AntigravityStatus,
   /// When `antigravity` last changed, so a ban or appeal can be followed up.
@@ -347,6 +352,7 @@ pub fn reconcile_profile_accounts(
         display_name: entry.display_name.clone().or_else(|| prev.display_name.clone()),
         avatar_url: entry.avatar_url.clone().or_else(|| prev.avatar_url.clone()),
         plan: entry.plan.clone().or_else(|| prev.plan.clone()),
+        plan_checked_at: entry.plan.as_ref().map(|_| now).or(prev.plan_checked_at),
         ..prev.clone()
       });
     } else {
@@ -362,6 +368,7 @@ pub fn reconcile_profile_accounts(
         tags: Vec::new(),
         note: None,
         plan: entry.plan.clone(),
+        plan_checked_at: entry.plan.as_ref().map(|_| now),
         antigravity: AntigravityStatus::Normal,
         antigravity_since: None,
       });
@@ -624,6 +631,7 @@ mod tests {
       tags: vec!["klien-a".to_string()],
       note: Some("penting".to_string()),
       plan: Some("Pro".to_string()),
+      plan_checked_at: Some(5),
       antigravity: AntigravityStatus::Banned,
       antigravity_since: Some(7),
     }
@@ -674,10 +682,15 @@ mod tests {
     let out = reconcile_profile_accounts("p1", &[acct("andi@gmail.com", "p1", 0)], &[entry("andi@gmail.com", 0, true)], 9);
     assert_eq!(out[0].plan.as_deref(), Some("Pro"));
     assert_eq!(out[0].antigravity, AntigravityStatus::Banned);
+    // ...but it was not confirmed by this Sync, which the UI must be able to see.
+    assert_eq!(out[0].plan_checked_at, Some(5), "unread keeps old time");
+    assert_ne!(out[0].plan_checked_at, out[0].last_refresh);
     let mut fresh = entry("andi@gmail.com", 0, true);
-    fresh.plan = Some("Ultra".to_string());
+    fresh.plan = Some("Free".to_string());
     let out = reconcile_profile_accounts("p1", &[acct("andi@gmail.com", "p1", 0)], &[fresh], 9);
-    assert_eq!(out[0].plan.as_deref(), Some("Ultra"), "a fresh read wins");
+    assert_eq!(out[0].plan.as_deref(), Some("Free"), "fresh read wins");
+    assert_eq!(out[0].plan_checked_at, Some(9));
+    assert_eq!(out[0].plan_checked_at, out[0].last_refresh);
   }
 
   #[test]

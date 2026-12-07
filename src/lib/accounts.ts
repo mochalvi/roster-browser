@@ -24,6 +24,8 @@ export interface GoogleAccount {
   note: string | null;
   /** "Pro", "Ultra", ... from Google's account menu, "Free", or null if unread. */
   plan: string | null;
+  /** When `plan` was last read from Google; behind `last_refresh` = not confirmed. */
+  plan_checked_at: number | null;
   antigravity: AntigravityStatus;
   antigravity_since: number | null;
 }

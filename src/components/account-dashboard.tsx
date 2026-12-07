@@ -39,6 +39,7 @@ import {
   type AccountFilters,
   ALL,
   NO_FILTERS,
+  planIsStale,
   planOptions,
   type SortKey,
   searchTerms,
@@ -60,6 +61,7 @@ import {
 } from "@/lib/accounts";
 import { translateBackendError } from "@/lib/backend-errors";
 import { showSuccessToast, showToast } from "@/lib/toast-utils";
+import { cn } from "@/lib/utils";
 import type { BrowserProfile } from "@/types";
 
 const SORTS: Record<SortKey, string> = {
@@ -513,18 +515,27 @@ export function AccountDashboard() {
                     </span>
                     <Badge
                       variant={
-                        account.plan && account.plan !== "Free"
+                        account.plan &&
+                        account.plan !== "Free" &&
+                        !planIsStale(account)
                           ? "default"
                           : "outline"
                       }
-                      className="shrink-0 text-[10px]"
+                      className={cn(
+                        "shrink-0 text-[10px]",
+                        planIsStale(account) &&
+                          "border-dashed text-muted-foreground",
+                      )}
                       title={
-                        account.plan
-                          ? "Google AI plan, read from Google's account menu"
-                          : "Plan not read yet — run Sync"
+                        !account.plan
+                          ? "Plan not read yet — run Sync"
+                          : planIsStale(account)
+                            ? "Last known plan — the latest Sync could not read it from Google's account menu, so it may have changed. Re-login this account if it keeps happening."
+                            : "Google AI plan, read from Google's account menu"
                       }
                     >
                       {account.plan ?? "?"}
+                      {planIsStale(account) && "?"}
                     </Badge>
                   </span>
                   <span className="truncate text-muted-foreground text-xs">

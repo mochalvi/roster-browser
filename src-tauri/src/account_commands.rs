@@ -153,6 +153,8 @@ async fn fetch_list_accounts(profile_id: &str) -> Result<Vec<ListAccountEntry>, 
 
 /// One account's plan from the account-menu widget Google shows at the avatar,
 /// selected by authuser index and confirmed against the email in its header.
+/// A failed read is tried once more; a 401 is not, since Google answers it to
+/// an account whose session needs a fresh login, every time.
 async fn fetch_plan(
   client: &reqwest::Client,
   cookie_header: &str,
@@ -162,17 +164,33 @@ async fn fetch_plan(
     "https://ogs.google.com/u/{}/widget/account?cn=account&origin=https%3A%2F%2Fwww.google.com&hl=en",
     entry.authuser_index
   );
-  let resp = client
-    .get(url)
-    .header("User-Agent", CHROME_UA)
-    .header("Cookie", cookie_header)
-    .send()
-    .await
-    .ok()?;
-  if !resp.status().is_success() {
-    return None;
+  for attempt in 0..2 {
+    if attempt > 0 {
+      tokio::time::sleep(Duration::from_millis(800)).await;
+    }
+    let Ok(resp) = client
+      .get(&url)
+      .header("User-Agent", CHROME_UA)
+      .header("Cookie", cookie_header)
+      .send()
+      .await
+    else {
+      continue;
+    };
+    if resp.status() == reqwest::StatusCode::UNAUTHORIZED {
+      return None;
+    }
+    if !resp.status().is_success() {
+      continue;
+    }
+    let Ok(body) = resp.text().await else {
+      continue;
+    };
+    if let Some(plan) = parse_account_plan(&body, &entry.email) {
+      return Some(plan);
+    }
   }
-  parse_account_plan(&resp.text().await.ok()?, &entry.email)
+  None
 }
 
 /// The profile's google.com cookies as one `Cookie` header value.

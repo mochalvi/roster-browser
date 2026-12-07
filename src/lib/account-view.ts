@@ -46,6 +46,19 @@ export function sessionGroup(status: AccountStatus): SessionGroup {
   return "needsLogin";
 }
 
+/**
+ * A plan the latest Sync did not read: Google's menu answered nothing usable
+ * (often a 401 for an account whose session needs a fresh login), so the
+ * badge shows the last known plan, which may have changed since.
+ */
+export function planIsStale(account: GoogleAccount): boolean {
+  return (
+    account.plan !== null &&
+    account.last_refresh !== null &&
+    account.plan_checked_at !== account.last_refresh
+  );
+}
+
 function matchesSearch(
   account: GoogleAccount,
   profileName: string,
