@@ -34,10 +34,9 @@ pub enum AccountStatus {
   Unknown,
 }
 
-/// The account's standing in Google Antigravity, set by the user. Google only
-/// reports a suspension through Antigravity's own OAuth API, and calling that
-/// API from a third-party tool is itself a documented ban trigger, so Roster
-/// never checks it automatically.
+/// The account's standing in Google Antigravity. "Check Antigravity" reads it
+/// from Google's appeal page (see `antigravity.rs`, never Antigravity's OAuth
+/// API); the user can still set it by hand.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum AntigravityStatus {
   #[default]
@@ -45,12 +44,10 @@ pub enum AntigravityStatus {
   Banned,
   /// Google allows one appeal per account; this records that it was used.
   AppealSent,
+  /// Appealed, and still suspended after the user's waiting limit. Not a
+  /// rejection (Google never sends one): a later check can still find it active.
+  AppealStale,
 }
-
-/// Google's ToS-suspension appeal form for Antigravity, Gemini CLI and Gemini
-/// Code Assist. It must be submitted while signed in as the suspended account.
-const ANTIGRAVITY_APPEAL_FORM: &str =
-  "https://docs.google.com/forms/d/e/1FAIpQLScOJWibQ_-hYuVv63kJTgEqlgAaOwRLGFTbXm-QY1gz8U0CGA/viewform";
 
 /// One Google account, as Roster tracks it. The heavy session data lives in the
 /// profile directory Donut owns; this is only the pointer and the metadata the
@@ -92,6 +89,12 @@ pub struct GoogleAccount {
   /// When `antigravity` last changed, so a ban or appeal can be followed up.
   #[serde(default)]
   pub antigravity_since: Option<u64>,
+  /// When `antigravity` was last read from Google's appeal page.
+  #[serde(default)]
+  pub antigravity_checked_at: Option<u64>,
+  /// When the appeal went in, for the "Appeal sent" → "Appeal stale" limit.
+  #[serde(default)]
+  pub appeal_sent_at: Option<u64>,
 }
 
 #[derive(Debug, Serialize, Deserialize, Default)]
@@ -294,15 +297,6 @@ pub fn parse_account_plan(widget_html: &str, email: &str) -> Option<String> {
   Some(plan.unwrap_or("Free").to_string())
 }
 
-/// The appeal form, opened as `email` so Google pre-selects the suspended
-/// account in a profile that holds several.
-pub fn antigravity_appeal_url(email: &str) -> String {
-  format!(
-    "{ANTIGRAVITY_APPEAL_FORM}?authuser={}",
-    urlencoding::encode(email)
-  )
-}
-
 fn is_image_url(s: &str) -> bool {
   s.starts_with("http")
     && (s.contains("googleusercontent.com")
@@ -371,6 +365,8 @@ pub fn reconcile_profile_accounts(
         plan_checked_at: entry.plan.as_ref().map(|_| now),
         antigravity: AntigravityStatus::Normal,
         antigravity_since: None,
+        antigravity_checked_at: None,
+        appeal_sent_at: None,
       });
     }
   }
@@ -535,9 +531,44 @@ impl AccountManager {
     if account.antigravity != status {
       account.antigravity = status;
       account.antigravity_since = Some(now);
+      // A hand-set "Appeal sent" starts the waiting limit now; anything that is
+      // not an appeal forgets the old one.
+      account.appeal_sent_at = match status {
+        AntigravityStatus::AppealSent | AntigravityStatus::AppealStale => {
+          account.appeal_sent_at.or(Some(now))
+        }
+        AntigravityStatus::Normal | AntigravityStatus::Banned => None,
+      };
     }
     self.save(&data)?;
     Ok(data.accounts)
+  }
+
+  /// Record a status read from (or an appeal answered by) Google. Returns the
+  /// updated account.
+  pub fn apply_antigravity(
+    &self,
+    account_id: &str,
+    status: AntigravityStatus,
+    appeal_sent_at: Option<u64>,
+    now: u64,
+  ) -> Result<GoogleAccount, String> {
+    let _g = self.lock.lock().unwrap_or_else(|p| p.into_inner());
+    let mut data = self.load()?;
+    let account = data
+      .accounts
+      .iter_mut()
+      .find(|a| a.id == account_id)
+      .ok_or("ACCOUNT_NOT_FOUND")?;
+    if account.antigravity != status {
+      account.antigravity = status;
+      account.antigravity_since = Some(now);
+    }
+    account.appeal_sent_at = appeal_sent_at;
+    account.antigravity_checked_at = Some(now);
+    let updated = account.clone();
+    self.save(&data)?;
+    Ok(updated)
   }
 }
 
@@ -634,6 +665,8 @@ mod tests {
       plan_checked_at: Some(5),
       antigravity: AntigravityStatus::Banned,
       antigravity_since: Some(7),
+      antigravity_checked_at: None,
+      appeal_sent_at: None,
     }
   }
 
@@ -668,11 +701,6 @@ mod tests {
   fn another_accounts_header_or_no_header_gives_no_plan() {
     assert_eq!(parse_account_plan(WIDGET, "budi@gmail.com"), None, "wrong account");
     assert_eq!(parse_account_plan("<html>403</html>", "andi@gmail.com"), None);
-  }
-
-  #[test]
-  fn appeal_url_selects_the_account_by_email() {
-    assert!(antigravity_appeal_url("a.b+x@gmail.com").ends_with("viewform?authuser=a.b%2Bx%40gmail.com"));
   }
 
   #[test]

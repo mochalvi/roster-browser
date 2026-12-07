@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  APPEALABLE,
+  accountsToCheck,
+  canAppeal,
   NO_FILTERS,
   planIsStale,
   planOptions,
@@ -23,6 +26,8 @@ const acct = (email, profile_id, authuser_index, extra = {}) => ({
   plan_checked_at: null,
   antigravity: "Normal",
   antigravity_since: null,
+  antigravity_checked_at: null,
+  appeal_sent_at: null,
   ...extra,
 });
 
@@ -149,4 +154,72 @@ test("a plan the latest Sync did not read is stale", () => {
     "no plan shows as unread, not stale",
   );
   assert.equal(planIsStale(acct("a@gmail.com", "p", 0)), false, "never synced");
+});
+
+test("only a banned account on Plus or higher can be appealed", () => {
+  const banned = (plan, extra = {}) =>
+    acct("a@gmail.com", "p", 0, { antigravity: "Banned", plan, ...extra });
+  assert.equal(canAppeal(banned("Pro")), true);
+  assert.equal(canAppeal(banned("Plus")), true);
+  assert.equal(canAppeal(banned("Ultra")), true);
+  assert.equal(canAppeal(banned("Free")), false, "free is never appealed");
+  assert.equal(canAppeal(banned(null)), false, "plan not read");
+  assert.equal(canAppeal(banned("Pro", { antigravity: "AppealSent" })), false);
+  assert.equal(canAppeal(banned("Pro", { antigravity: "AppealStale" })), false);
+  assert.equal(canAppeal(acct("a@gmail.com", "p", 0)), false, "not banned");
+});
+
+test("the appealable filter shows exactly what can be appealed", () => {
+  const rows = [
+    acct("pro@gmail.com", "p", 0, { antigravity: "Banned", plan: "Pro" }),
+    acct("free@gmail.com", "p", 1, { antigravity: "Banned", plan: "Free" }),
+    acct("sent@gmail.com", "p", 2, { antigravity: "AppealSent" }),
+    acct("ok@gmail.com", "p", 3),
+  ];
+  const f = { ...NO_FILTERS, antigravity: APPEALABLE };
+  assert.deepEqual(emails(visibleAccounts(rows, {}, "", f, "profile")), [
+    "pro@gmail.com",
+  ]);
+});
+
+test("checking can skip free accounts but keeps unread plans", () => {
+  const rows = [
+    acct("pro@gmail.com", "p", 0),
+    acct("free@gmail.com", "p", 1, { plan: "Free" }),
+    acct("unread@gmail.com", "p", 2, { plan: null }),
+  ];
+  assert.deepEqual(emails(accountsToCheck(rows, true)), [
+    "pro@gmail.com",
+    "unread@gmail.com",
+  ]);
+  assert.equal(accountsToCheck(rows, false).length, 3);
+});
+
+test("antigravity sort: banned, stale, sent, checked OK, then unchecked", () => {
+  const rows = [
+    acct("unchecked@gmail.com", "p", 0),
+    acct("ok@gmail.com", "p", 1, { antigravity_checked_at: 5 }),
+    acct("sent@gmail.com", "p", 2, { antigravity: "AppealSent" }),
+    acct("stale@gmail.com", "p", 3, { antigravity: "AppealStale" }),
+    acct("banned@gmail.com", "p", 4, { antigravity: "Banned" }),
+  ];
+  assert.deepEqual(
+    emails(visibleAccounts(rows, {}, "", NO_FILTERS, "antigravity")),
+    [
+      "banned@gmail.com",
+      "stale@gmail.com",
+      "sent@gmail.com",
+      "ok@gmail.com",
+      "unchecked@gmail.com",
+    ],
+  );
+});
+
+test("plus ranks between pro and free", () => {
+  const rows = [
+    acct("free@gmail.com", "p", 0, { plan: "Free" }),
+    acct("plus@gmail.com", "p", 1, { plan: "Plus" }),
+    acct("pro@gmail.com", "p", 2, { plan: "Pro" }),
+  ];
+  assert.deepEqual(planOptions(rows), ["Pro", "Plus", "Free"]);
 });

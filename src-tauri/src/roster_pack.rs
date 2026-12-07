@@ -120,6 +120,8 @@ mod tests {
         plan_checked_at: None,
         antigravity: Default::default(),
         antigravity_since: None,
+        antigravity_checked_at: None,
+        appeal_sent_at: None,
       }],
       vec![ProfileBlob {
         profile_id: "p1".to_string(),

@@ -1,6 +1,7 @@
 "use client";
 
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import {
   open as openDialog,
   save as saveDialog,
@@ -13,11 +14,13 @@ import {
   LuFlag,
   LuRefreshCw,
   LuSearch,
+  LuShieldCheck,
   LuUpload,
 } from "react-icons/lu";
 import { LoadingButton } from "@/components/loading-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -38,6 +41,9 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   type AccountFilters,
   ALL,
+  APPEALABLE,
+  accountsToCheck,
+  canAppeal,
   NO_FILTERS,
   planIsStale,
   planOptions,
@@ -48,7 +54,11 @@ import {
 } from "@/lib/account-view";
 import {
   type AccountStatus,
+  type AntigravityProgress,
+  type AntigravityRun,
   type AntigravityStatus,
+  cancelAntigravityRun,
+  checkAntigravity,
   exportAccounts,
   type GoogleAccount,
   importAccounts,
@@ -57,6 +67,7 @@ import {
   openAntigravityAppeal,
   openGoogleAccount,
   setAntigravityStatus,
+  submitAntigravityAppeals,
   syncAllAccountsLive,
 } from "@/lib/accounts";
 import { translateBackendError } from "@/lib/backend-errors";
@@ -100,11 +111,42 @@ const ANTIGRAVITY: Record<AntigravityStatus, string> = {
   Normal: "Antigravity OK",
   Banned: "Antigravity banned",
   AppealSent: "Appeal sent",
+  AppealStale: "Appeal stale",
 };
+
+/** Why an account could not be checked or appealed, in words. */
+const RUN_ERRORS: Record<string, string> = {
+  NEEDS_LOGIN: "session needs a fresh login",
+  ACCOUNT_MISMATCH: "account order changed, run Sync first",
+  PROXY_ROUTING_NOT_SUPPORTED: "proxied profile, skipped",
+  NO_GOOGLE_COOKIES: "no Google session in this profile",
+  UNEXPECTED_RESPONSE: "Google answered in an unexpected format",
+  ANTIGRAVITY_RUN_IN_PROGRESS: "a check or appeal is already running",
+};
+
+const runError = (e: string) => RUN_ERRORS[e] ?? e;
+
+/** How long "Appeal sent" waits before it turns "Appeal stale". */
+const STALE_DAY_CHOICES = [3, 7, 14];
+const STALE_DAYS_KEY = "roster.appealStaleDays";
+
+function savedStaleDays(): number {
+  const n = Number(globalThis.localStorage?.getItem(STALE_DAYS_KEY));
+  return STALE_DAY_CHOICES.includes(n) ? n : 7;
+}
 
 /** A session problem or an Antigravity ban: both need the user to act. */
 function needsAttention(account: GoogleAccount): boolean {
-  return STATUS[account.status].problem || account.antigravity === "Banned";
+  return (
+    STATUS[account.status].problem ||
+    account.antigravity === "Banned" ||
+    account.antigravity === "AppealStale"
+  );
+}
+
+function agoDays(epochSeconds: number): string {
+  const days = Math.floor((Date.now() / 1000 - epochSeconds) / 86400);
+  return days <= 0 ? "today" : `${days}d ago`;
 }
 
 function relativeTime(epochSeconds: number | null): string {
@@ -193,16 +235,113 @@ export function AccountDashboard() {
     }
   }
 
-  // Google allows one appeal per account, so opening the form is confirmed.
-  const [appealFor, setAppealFor] = useState<GoogleAccount | null>(null);
-
-  async function confirmAppeal() {
-    if (!appealFor) return;
+  async function openAppealPage(account: GoogleAccount) {
     try {
-      await openAntigravityAppeal(appealFor.id);
-      setAppealFor(null);
+      await openAntigravityAppeal(account.id);
     } catch (e) {
       showToast({ type: "error", title: translateBackendError(t, e) });
+    }
+  }
+
+  // "Check Antigravity" and bulk appeals: one run at a time, with progress.
+  const [checkOpen, setCheckOpen] = useState(false);
+  const [skipFree, setSkipFree] = useState(true);
+  const [staleDays, setStaleDays] = useState(7);
+  const [agRun, setAgRun] = useState<
+    (AntigravityProgress & { mode: "check" | "appeal" }) | null
+  >(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [appealConfirm, setAppealConfirm] = useState(false);
+
+  useEffect(() => {
+    setStaleDays(savedStaleDays());
+    const unlisten = listen<AntigravityProgress>(
+      "antigravity-progress",
+      (event) => setAgRun((run) => (run ? { ...run, ...event.payload } : run)),
+    );
+    return () => {
+      void unlisten.then((fn) => fn());
+    };
+  }, []);
+
+  function chooseStaleDays(days: number) {
+    setStaleDays(days);
+    globalThis.localStorage?.setItem(STALE_DAYS_KEY, String(days));
+  }
+
+  function failures(run: AntigravityRun): string | undefined {
+    const failed = run.items.filter((i) => i.error);
+    if (failed.length === 0) return undefined;
+    const shown = failed
+      .slice(0, 3)
+      .map((i) => `${i.email}: ${runError(i.error ?? "")}`);
+    return [
+      ...shown,
+      ...(failed.length > 3 ? [`and ${failed.length - 3} more`] : []),
+    ].join("\n");
+  }
+
+  async function runCheck() {
+    const targets = accountsToCheck(accounts, skipFree);
+    setCheckOpen(false);
+    if (targets.length === 0) return;
+    setAgRun({ mode: "check", done: 0, total: targets.length, email: "" });
+    try {
+      const run = await checkAntigravity(
+        targets.map((a) => a.id),
+        staleDays,
+      );
+      setAccounts(run.accounts);
+      const read = run.items.filter((i) => !i.error).length;
+      const ids = new Set(run.items.map((i) => i.account_id));
+      const banned = run.accounts.filter(
+        (a) => ids.has(a.id) && a.antigravity === "Banned",
+      ).length;
+      const title = `${run.cancelled ? "Stopped. " : ""}Checked ${read} of ${targets.length} accounts · ${banned} banned`;
+      const description = failures(run);
+      if (description) {
+        showToast({ type: "error", title, description });
+      } else {
+        showSuccessToast(title);
+      }
+    } catch (e) {
+      showToast({ type: "error", title: runError(String(e)) });
+    } finally {
+      setAgRun(null);
+    }
+  }
+
+  async function runAppeals() {
+    const ids = accounts
+      .filter((a) => selected.has(a.id) && canAppeal(a))
+      .map((a) => a.id);
+    setAppealConfirm(false);
+    if (ids.length === 0) return;
+    setAgRun({ mode: "appeal", done: 0, total: ids.length, email: "" });
+    try {
+      const run = await submitAntigravityAppeals(ids);
+      setAccounts(run.accounts);
+      setSelected(new Set());
+      const count = (o: string) =>
+        run.items.filter((i) => i.outcome === o).length;
+      const parts = [
+        `${count("submitted")} sent`,
+        count("approved") > 0 && `${count("approved")} approved on the spot`,
+        count("not_banned") > 0 && `${count("not_banned")} were not banned`,
+      ].filter(Boolean);
+      const title = run.stopped_on_errors
+        ? `Stopped after repeated errors · ${parts.join(" · ")}`
+        : `${run.cancelled ? "Stopped. " : ""}Appeals: ${parts.join(" · ")}`;
+      const description = failures(run);
+      if (description || run.stopped_on_errors) {
+        showToast({ type: "error", title, description });
+      } else {
+        showSuccessToast(title);
+      }
+    } catch (e) {
+      showToast({ type: "error", title: runError(String(e)) });
+    } finally {
+      setAgRun(null);
     }
   }
 
@@ -305,6 +444,11 @@ export function AccountDashboard() {
   }
 
   const problemCount = accounts.filter(needsAttention).length;
+  const agCount = (st: AntigravityStatus) =>
+    accounts.filter((a) => a.antigravity === st).length;
+  const appealable = filtered.filter(canAppeal);
+  const chosen = accounts.filter((a) => selected.has(a.id) && canAppeal(a));
+  const checkTargets = accountsToCheck(accounts, skipFree).length;
 
   return (
     <div className="mx-auto flex h-full w-full max-w-4xl flex-col gap-4 p-4">
@@ -315,6 +459,14 @@ export function AccountDashboard() {
           {problemCount > 0 ? ` · ${problemCount} need attention` : ""}
           {filtering ? ` · showing ${filtered.length}` : ""}
         </p>
+        {(agCount("Banned") > 0 ||
+          agCount("AppealSent") > 0 ||
+          agCount("AppealStale") > 0) && (
+          <p className="text-xs text-muted-foreground">
+            Antigravity: {agCount("Banned")} banned · {agCount("AppealSent")}{" "}
+            appeal sent · {agCount("AppealStale")} appeal stale
+          </p>
+        )}
       </header>
 
       <div className="flex items-start gap-2">
@@ -343,6 +495,15 @@ export function AccountDashboard() {
           <LuRefreshCw className="size-4" />
           Sync
         </LoadingButton>
+        <Button
+          variant="outline"
+          disabled={agRun !== null}
+          onClick={() => setCheckOpen(true)}
+          title="Read each account's Antigravity status from Google's appeal page"
+        >
+          <LuShieldCheck className="size-4" />
+          Check Antigravity
+        </Button>
         <LoadingButton
           variant="outline"
           isLoading={warming}
@@ -360,6 +521,60 @@ export function AccountDashboard() {
           Import
         </Button>
       </div>
+
+      {agRun && (
+        <div className="flex items-center gap-3 rounded-lg border bg-muted/40 px-3 py-2 text-xs">
+          <span className="font-medium">
+            {agRun.mode === "check"
+              ? "Checking Antigravity"
+              : "Sending appeals"}{" "}
+            {Math.min(agRun.done + 1, agRun.total)}/{agRun.total}
+          </span>
+          <span className="truncate text-muted-foreground">{agRun.email}</span>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="ml-auto h-7 text-xs"
+            onClick={() => void cancelAntigravityRun()}
+          >
+            Cancel
+          </Button>
+        </div>
+      )}
+
+      {appealable.length > 0 && (
+        <div className="flex items-center gap-2 rounded-lg border border-red-500/40 px-3 py-2 text-xs">
+          <span>
+            {appealable.length} banned account
+            {appealable.length === 1 ? "" : "s"} on Plus or higher can be
+            appealed
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            className="ml-auto h-7 text-xs"
+            onClick={() =>
+              setSelected(
+                chosen.length === appealable.length
+                  ? new Set()
+                  : new Set(appealable.map((a) => a.id)),
+              )
+            }
+          >
+            {chosen.length === appealable.length ? "Clear" : "Select all"}
+          </Button>
+          <Button
+            size="sm"
+            variant="destructive"
+            className="h-7 text-xs"
+            disabled={chosen.length === 0 || agRun !== null}
+            onClick={() => setAppealConfirm(true)}
+          >
+            <LuFlag className="size-3.5" />
+            Submit appeal ({chosen.length})
+          </Button>
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
         <Select
@@ -417,6 +632,9 @@ export function AccountDashboard() {
           <SelectContent>
             <SelectItem value={ALL} className="text-xs">
               All Antigravity
+            </SelectItem>
+            <SelectItem value={APPEALABLE} className="text-xs">
+              Can be appealed
             </SelectItem>
             {(Object.keys(ANTIGRAVITY) as AntigravityStatus[]).map((s) => (
               <SelectItem key={s} value={s} className="text-xs">
@@ -495,6 +713,20 @@ export function AccountDashboard() {
                 key={account.id}
                 className="flex items-center gap-3 rounded-lg border bg-card p-3"
               >
+                <Checkbox
+                  aria-label={`Select ${account.email} for appeal`}
+                  disabled={!canAppeal(account)}
+                  className={canAppeal(account) ? "" : "invisible"}
+                  checked={selected.has(account.id) && canAppeal(account)}
+                  onCheckedChange={(on) =>
+                    setSelected((prev) => {
+                      const next = new Set(prev);
+                      if (on === true) next.add(account.id);
+                      else next.delete(account.id);
+                      return next;
+                    })
+                  }
+                />
                 {account.avatar_url ? (
                   // biome-ignore lint/performance/noImgElement: Tauri app, no next/image
                   <img
@@ -548,6 +780,17 @@ export function AccountDashboard() {
                     Profile: {profileNames[account.profile_id] ?? "—"} · #
                     {account.authuser_index + 1}
                   </span>
+                  <span className="truncate text-muted-foreground text-xs">
+                    Antigravity:{" "}
+                    {account.antigravity_checked_at
+                      ? `checked ${relativeTime(account.antigravity_checked_at)}`
+                      : "not checked yet"}
+                    {account.appeal_sent_at &&
+                    (account.antigravity === "AppealSent" ||
+                      account.antigravity === "AppealStale")
+                      ? ` · appealed ${agoDays(account.appeal_sent_at)}`
+                      : ""}
+                  </span>
                   {account.tags.length > 0 && (
                     <div className="mt-1 flex flex-wrap gap-1">
                       {account.tags.map((tag) => (
@@ -584,9 +827,12 @@ export function AccountDashboard() {
                       size="sm"
                       aria-label="Antigravity status"
                       className={`h-8 w-40 text-xs ${
-                        account.antigravity === "Banned"
+                        account.antigravity === "Banned" ||
+                        account.antigravity === "AppealStale"
                           ? "border-red-500 text-red-600"
-                          : ""
+                          : account.antigravity === "AppealSent"
+                            ? "border-amber-500 text-amber-600"
+                            : ""
                       }`}
                     >
                       <SelectValue />
@@ -601,14 +847,15 @@ export function AccountDashboard() {
                       )}
                     </SelectContent>
                   </Select>
-                  {account.antigravity === "Banned" && (
+                  {account.antigravity !== "Normal" && (
                     <Button
                       size="sm"
-                      variant="destructive"
-                      onClick={() => setAppealFor(account)}
+                      variant="outline"
+                      onClick={() => void openAppealPage(account)}
+                      title="Open Google's appeal page in this account's profile"
                     >
                       <LuFlag className="size-4" />
-                      Appeal
+                      Page
                     </Button>
                   )}
                   <LoadingButton
@@ -626,27 +873,100 @@ export function AccountDashboard() {
         )}
       </div>
 
-      <Dialog
-        open={appealFor !== null}
-        onOpenChange={(o) => !o && setAppealFor(null)}
-      >
+      <Dialog open={checkOpen} onOpenChange={setCheckOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Appeal Antigravity suspension</DialogTitle>
+            <DialogTitle>Check Antigravity</DialogTitle>
             <DialogDescription>
-              Opens Google's appeal form in {appealFor?.email}'s own profile,
-              signed in as that account. Google allows only one appeal per
-              account, so fill it in completely before submitting. After you
-              submit, set the status to "Appeal sent".
+              Reads each account's status from Google's appeal page, one account
+              at a time. Nothing is submitted.
             </DialogDescription>
           </DialogHeader>
+          <div className="flex flex-col gap-3 text-sm">
+            <div className="flex flex-col gap-1.5">
+              <span className="font-medium text-xs">Accounts</span>
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  variant={skipFree ? "default" : "outline"}
+                  onClick={() => setSkipFree(true)}
+                >
+                  Plus and higher (faster)
+                </Button>
+                <Button
+                  size="sm"
+                  variant={skipFree ? "outline" : "default"}
+                  onClick={() => setSkipFree(false)}
+                >
+                  All accounts
+                </Button>
+              </div>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <span className="font-medium text-xs">
+                "Appeal sent" becomes "Appeal stale" after
+              </span>
+              <div className="flex gap-2">
+                {STALE_DAY_CHOICES.map((d) => (
+                  <Button
+                    key={d}
+                    size="sm"
+                    variant={staleDays === d ? "default" : "outline"}
+                    onClick={() => chooseStaleDays(d)}
+                  >
+                    {d} days
+                  </Button>
+                ))}
+              </div>
+            </div>
+            <p className="text-muted-foreground text-xs">
+              {checkTargets} account{checkTargets === 1 ? "" : "s"} · about{" "}
+              {Math.max(1, Math.ceil((checkTargets * 3) / 60))} min
+            </p>
+          </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setAppealFor(null)}>
+            <Button variant="ghost" onClick={() => setCheckOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={() => void confirmAppeal()}>
-              <LuExternalLink className="size-4" />
-              Open appeal form
+            <Button
+              disabled={checkTargets === 0}
+              onClick={() => void runCheck()}
+            >
+              <LuShieldCheck className="size-4" />
+              Check {checkTargets}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={appealConfirm} onOpenChange={setAppealConfirm}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              Submit {chosen.length} Antigravity appeal
+              {chosen.length === 1 ? "" : "s"}
+            </DialogTitle>
+            <DialogDescription>
+              For each account below, Roster submits Google's appeal with the
+              Antigravity Terms of Service and the Google Privacy Policy
+              acknowledged, as the appeal page requires. Google allows one
+              appeal per account. Each account is checked again first and is
+              skipped if it is no longer suspended.
+            </DialogDescription>
+          </DialogHeader>
+          <ul className="max-h-48 overflow-y-auto text-xs">
+            {chosen.map((a) => (
+              <li key={a.id} className="truncate">
+                {a.email} · {a.plan}
+              </li>
+            ))}
+          </ul>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setAppealConfirm(false)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={() => void runAppeals()}>
+              <LuFlag className="size-4" />I agree, submit {chosen.length}
             </Button>
           </DialogFooter>
         </DialogContent>

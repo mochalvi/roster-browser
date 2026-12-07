@@ -5,12 +5,12 @@
 //! later iterations; this file is the first verified slice: list accounts, open
 //! one signed-in, and edit an account's tags/note.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use crate::account_manager::{
-  antigravity_appeal_url, open_account_url, parse_account_info, parse_account_plan,
-  parse_list_accounts, remap_imported_accounts, AccountManager, AntigravityStatus, GoogleAccount,
-  ListAccountEntry,
+  open_account_url, parse_account_info, parse_account_plan, parse_list_accounts,
+  remap_imported_accounts, AccountManager, AntigravityStatus, GoogleAccount, ListAccountEntry,
 };
 use crate::browser_runner::BrowserRunner;
 use crate::launch_gate::FingerprintGate;
@@ -276,16 +276,296 @@ pub async fn open_google_account(
   launch_account_profile(app_handle, &account, url).await
 }
 
-/// Open Google's Antigravity ToS-suspension appeal form in the account's own
-/// profile, signed in as that account.
+/// Open Google's Antigravity appeal page in the account's own profile, signed
+/// in as that account.
 #[tauri::command]
 pub async fn open_antigravity_appeal(
   app_handle: tauri::AppHandle,
   account_id: String,
 ) -> Result<(), String> {
   let account = find_account(&account_id)?;
-  let url = antigravity_appeal_url(&account.email);
+  let url = crate::antigravity::appeal_page_url(account.authuser_index);
   launch_account_profile(app_handle, &account, url).await
+}
+
+static ANTIGRAVITY_RUNNING: AtomicBool = AtomicBool::new(false);
+static ANTIGRAVITY_CANCEL: AtomicBool = AtomicBool::new(false);
+/// Pause between accounts, so a run of many accounts does not look like a burst.
+const ANTIGRAVITY_PACE: Duration = Duration::from_millis(1200);
+/// A bulk appeal stops after this many failures in a row: Google refusing, or
+/// the page having changed shape, is not something to keep hammering.
+const MAX_CONSECUTIVE_ERRORS: usize = 3;
+
+/// One account's line in a check or appeal run.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct AntigravityRunItem {
+  pub account_id: String,
+  pub email: String,
+  /// `None` when the account was read (or appealed); else why it was not.
+  pub error: Option<String>,
+  /// For an appeal: "submitted", "approved", "not_banned" or "skipped".
+  pub outcome: Option<String>,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct AntigravityRun {
+  pub items: Vec<AntigravityRunItem>,
+  /// Every account, after the run, so the dashboard redraws from one source.
+  pub accounts: Vec<GoogleAccount>,
+  pub cancelled: bool,
+  /// An appeal run that gave up after repeated failures.
+  pub stopped_on_errors: bool,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+struct AntigravityProgress {
+  done: usize,
+  total: usize,
+  email: String,
+}
+
+/// Marks a run in progress; a second run, from another window or a double
+/// click, is refused instead of doubling the traffic.
+struct RunGuard;
+
+impl RunGuard {
+  fn acquire() -> Result<Self, String> {
+    if ANTIGRAVITY_RUNNING.swap(true, Ordering::SeqCst) {
+      return Err("ANTIGRAVITY_RUN_IN_PROGRESS".to_string());
+    }
+    ANTIGRAVITY_CANCEL.store(false, Ordering::SeqCst);
+    Ok(Self)
+  }
+}
+
+impl Drop for RunGuard {
+  fn drop(&mut self) {
+    ANTIGRAVITY_RUNNING.store(false, Ordering::SeqCst);
+  }
+}
+
+/// Stop the running check or appeal run after the account in flight.
+#[tauri::command]
+pub async fn cancel_antigravity_run() -> Result<(), String> {
+  ANTIGRAVITY_CANCEL.store(true, Ordering::SeqCst);
+  Ok(())
+}
+
+/// The selected accounts, in profile then position order, so each profile's
+/// cookies are read once.
+fn accounts_in_run_order(account_ids: &[String]) -> Result<Vec<GoogleAccount>, String> {
+  let mut accounts: Vec<GoogleAccount> = AccountManager::instance()
+    .list()?
+    .into_iter()
+    .filter(|a| account_ids.contains(&a.id))
+    .collect();
+  accounts.sort_by(|a, b| {
+    a.profile_id
+      .cmp(&b.profile_id)
+      .then(a.authuser_index.cmp(&b.authuser_index))
+  });
+  Ok(accounts)
+}
+
+/// A client carrying one profile's cookies, or why there is none. Proxied
+/// profiles are skipped, as in Sync: their traffic must not leave the real IP.
+async fn antigravity_client(profile_id: &str) -> Result<crate::antigravity::Client, String> {
+  let uuid = uuid::Uuid::parse_str(profile_id).map_err(|_| "PROFILE_NOT_FOUND".to_string())?;
+  let profile = ProfileManager::instance()
+    .lookup_profile(&uuid)
+    .map_err(|e| e.to_string())?
+    .ok_or("PROFILE_NOT_FOUND")?;
+  if profile.proxy_id.is_some() || profile.vpn_id.is_some() {
+    return Err("PROXY_ROUTING_NOT_SUPPORTED".to_string());
+  }
+  crate::antigravity::Client::new(crate::antigravity::cookie_header(profile_id).await?)
+}
+
+/// Read each account's Antigravity standing from Google's appeal page and
+/// update its status. An account that cannot be read keeps its status.
+/// `stale_days`: how long "Appeal sent" waits before it becomes "Appeal stale".
+#[tauri::command]
+pub async fn check_antigravity(
+  app_handle: tauri::AppHandle,
+  account_ids: Vec<String>,
+  stale_days: u32,
+) -> Result<AntigravityRun, String> {
+  use tauri::Emitter;
+  let _guard = RunGuard::acquire()?;
+  let accounts = accounts_in_run_order(&account_ids)?;
+  let total = accounts.len();
+  let mut items = Vec::new();
+  let mut client: Option<(String, Result<crate::antigravity::Client, String>)> = None;
+  let mut cancelled = false;
+
+  for (i, account) in accounts.iter().enumerate() {
+    if ANTIGRAVITY_CANCEL.load(Ordering::SeqCst) {
+      cancelled = true;
+      break;
+    }
+    let _ = app_handle.emit(
+      "antigravity-progress",
+      AntigravityProgress {
+        done: i,
+        total,
+        email: account.email.clone(),
+      },
+    );
+    if client.as_ref().map(|(p, _)| p) != Some(&account.profile_id) {
+      client = Some((
+        account.profile_id.clone(),
+        antigravity_client(&account.profile_id).await,
+      ));
+    }
+    let result = match client.as_mut().map(|(_, c)| c) {
+      Some(Ok(c)) => check_one(c, account, stale_days).await,
+      Some(Err(e)) => Err(e.clone()),
+      None => Err("PROFILE_NOT_FOUND".to_string()),
+    };
+    items.push(AntigravityRunItem {
+      account_id: account.id.clone(),
+      email: account.email.clone(),
+      error: result.err(),
+      outcome: None,
+    });
+    if i + 1 < total {
+      tokio::time::sleep(ANTIGRAVITY_PACE).await;
+    }
+  }
+
+  Ok(AntigravityRun {
+    items,
+    accounts: AccountManager::instance().list()?,
+    cancelled,
+    stopped_on_errors: false,
+  })
+}
+
+async fn check_one(
+  client: &mut crate::antigravity::Client,
+  account: &GoogleAccount,
+  stale_days: u32,
+) -> Result<GoogleAccount, String> {
+  let session = client.open(account.authuser_index, &account.email).await?;
+  let eligibility = client.eligibility(&session, account.authuser_index).await?;
+  let now = crate::proxy_manager::now_secs();
+  let (status, sent) = crate::antigravity::status_after_check(
+    account.antigravity,
+    account.appeal_sent_at,
+    eligibility,
+    now,
+    stale_days,
+  );
+  AccountManager::instance().apply_antigravity(&account.id, status, sent, now)
+}
+
+/// Appeal the selected accounts on Google's appeal page, Terms of Service
+/// acknowledged (the user confirmed that for these accounts in Roster). Only a
+/// suspended, never-appealed account on a Plus-or-higher plan is appealed; each
+/// is re-checked first, so an account that is active again is never appealed.
+#[tauri::command]
+pub async fn submit_antigravity_appeals(
+  app_handle: tauri::AppHandle,
+  account_ids: Vec<String>,
+) -> Result<AntigravityRun, String> {
+  use tauri::Emitter;
+  let _guard = RunGuard::acquire()?;
+  let accounts = accounts_in_run_order(&account_ids)?;
+  let total = accounts.len();
+  let mut items = Vec::new();
+  let mut client: Option<(String, Result<crate::antigravity::Client, String>)> = None;
+  let mut cancelled = false;
+  let mut stopped_on_errors = false;
+  let mut errors_in_a_row = 0usize;
+
+  for (i, account) in accounts.iter().enumerate() {
+    if ANTIGRAVITY_CANCEL.load(Ordering::SeqCst) {
+      cancelled = true;
+      break;
+    }
+    if errors_in_a_row >= MAX_CONSECUTIVE_ERRORS {
+      stopped_on_errors = true;
+      break;
+    }
+    let _ = app_handle.emit(
+      "antigravity-progress",
+      AntigravityProgress {
+        done: i,
+        total,
+        email: account.email.clone(),
+      },
+    );
+    if !crate::antigravity::can_appeal(account.antigravity, account.plan.as_deref()) {
+      items.push(AntigravityRunItem {
+        account_id: account.id.clone(),
+        email: account.email.clone(),
+        error: None,
+        outcome: Some("skipped".to_string()),
+      });
+      continue;
+    }
+    if client.as_ref().map(|(p, _)| p) != Some(&account.profile_id) {
+      client = Some((
+        account.profile_id.clone(),
+        antigravity_client(&account.profile_id).await,
+      ));
+    }
+    let result = match client.as_mut().map(|(_, c)| c) {
+      Some(Ok(c)) => appeal_one(c, account).await,
+      Some(Err(e)) => Err(e.clone()),
+      None => Err("PROFILE_NOT_FOUND".to_string()),
+    };
+    match &result {
+      Ok(_) => errors_in_a_row = 0,
+      Err(_) => errors_in_a_row += 1,
+    }
+    let (outcome, error) = match result {
+      Ok(o) => (Some(o.to_string()), None),
+      Err(e) => (None, Some(e)),
+    };
+    items.push(AntigravityRunItem {
+      account_id: account.id.clone(),
+      email: account.email.clone(),
+      error,
+      outcome,
+    });
+    if i + 1 < total {
+      tokio::time::sleep(ANTIGRAVITY_PACE).await;
+    }
+  }
+
+  Ok(AntigravityRun {
+    items,
+    accounts: AccountManager::instance().list()?,
+    cancelled,
+    stopped_on_errors,
+  })
+}
+
+async fn appeal_one(
+  client: &mut crate::antigravity::Client,
+  account: &GoogleAccount,
+) -> Result<&'static str, String> {
+  use crate::antigravity::{status_after_submit, Eligibility, SubmitOutcome};
+  let session = client.open(account.authuser_index, &account.email).await?;
+  let now = crate::proxy_manager::now_secs();
+  if client.eligibility(&session, account.authuser_index).await? == Eligibility::NotBanned {
+    AccountManager::instance().apply_antigravity(
+      &account.id,
+      AntigravityStatus::Normal,
+      None,
+      now,
+    )?;
+    return Ok("not_banned");
+  }
+  let outcome = client.submit(&session, account.authuser_index).await?;
+  let (status, sent) = status_after_submit(outcome, now);
+  AccountManager::instance().apply_antigravity(&account.id, status, sent, now)?;
+  Ok(match outcome {
+    SubmitOutcome::Submitted => "submitted",
+    SubmitOutcome::Approved => "approved",
+    SubmitOutcome::NotBanned => "not_banned",
+  })
 }
 
 /// Record the account's Antigravity standing (set by the user). Returns every

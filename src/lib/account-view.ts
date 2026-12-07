@@ -13,6 +13,31 @@ export type SessionGroup = "active" | "needsLogin" | "unknown";
 export const ALL = "all";
 /** The plan filter value for an account whose plan has not been read yet. */
 export const UNKNOWN_PLAN = "unknown";
+/** The Antigravity filter value for accounts that can be appealed now. */
+export const APPEALABLE = "appealable";
+
+/** A plan of Plus or higher: Free and unread plans are not appealed. */
+export function planIsPaid(plan: string | null): boolean {
+  return plan !== null && plan.trim() !== "" && plan.toLowerCase() !== "free";
+}
+
+/** Suspended, never appealed, and on a paid plan (mirrors `antigravity::can_appeal`). */
+export function canAppeal(account: GoogleAccount): boolean {
+  return account.antigravity === "Banned" && planIsPaid(account.plan);
+}
+
+/**
+ * The accounts "Check Antigravity" reads. Skipping Free keeps a large roster
+ * quick; an account whose plan is not read yet is checked, since it may be paid.
+ */
+export function accountsToCheck(
+  accounts: GoogleAccount[],
+  skipFree: boolean,
+): GoogleAccount[] {
+  return skipFree
+    ? accounts.filter((a) => a.plan?.toLowerCase() !== "free")
+    : accounts;
+}
 
 export interface AccountFilters {
   profileId: string;
@@ -78,7 +103,9 @@ function matchesSearch(
 function matchesFilters(account: GoogleAccount, f: AccountFilters): boolean {
   if (f.profileId !== ALL && account.profile_id !== f.profileId) return false;
   if (f.plan !== ALL && (account.plan ?? UNKNOWN_PLAN) !== f.plan) return false;
-  if (f.antigravity !== ALL && account.antigravity !== f.antigravity) {
+  if (f.antigravity === APPEALABLE) {
+    if (!canAppeal(account)) return false;
+  } else if (f.antigravity !== ALL && account.antigravity !== f.antigravity) {
     return false;
   }
   if (f.session !== ALL && sessionGroup(account.status) !== f.session) {
@@ -87,23 +114,34 @@ function matchesFilters(account: GoogleAccount, f: AccountFilters): boolean {
   return true;
 }
 
-// Highest plan first; anything Google may add later sits between Pro and Free.
+// Highest plan first; anything Google may add later sits between Plus and Free.
 function planRank(plan: string | null): number {
-  if (plan === null) return 5;
+  if (plan === null) return 6;
   const p = plan.toLowerCase();
   if (p === "ultra") return 0;
   if (p.startsWith("ultra")) return 1;
   if (p === "pro") return 2;
-  if (p === "free") return 4;
-  return 3;
+  if (p === "plus") return 3;
+  if (p === "free") return 5;
+  return 4;
 }
 
 // Problems first: they are what the user sorts by these columns to find.
 const ANTIGRAVITY_RANK: Record<string, number> = {
   Banned: 0,
-  AppealSent: 1,
-  Normal: 2,
+  AppealStale: 1,
+  AppealSent: 2,
+  Normal: 3,
 };
+// A "Normal" never read from Google sorts last: it is a default, not a finding.
+function antigravityRank(account: GoogleAccount): number {
+  const rank = ANTIGRAVITY_RANK[account.antigravity] ?? 9;
+  return account.antigravity === "Normal" &&
+    (account.antigravity_checked_at ?? null) === null
+    ? rank + 1
+    : rank;
+}
+
 const SESSION_RANK: Record<SessionGroup, number> = {
   needsLogin: 0,
   unknown: 1,
@@ -138,9 +176,7 @@ export function visibleAccounts(
     profile: () => 0,
     email: (a, b) => byText(a.email, b.email),
     plan: (a, b) => planRank(a.plan) - planRank(b.plan),
-    antigravity: (a, b) =>
-      (ANTIGRAVITY_RANK[a.antigravity] ?? 9) -
-      (ANTIGRAVITY_RANK[b.antigravity] ?? 9),
+    antigravity: (a, b) => antigravityRank(a) - antigravityRank(b),
     status: (a, b) =>
       SESSION_RANK[sessionGroup(a.status)] -
       SESSION_RANK[sessionGroup(b.status)],

@@ -7,8 +7,15 @@ export type AccountStatus =
   | "LoggedOut"
   | "Unknown";
 
-/** Mirrors `account_manager::AntigravityStatus` (set by the user). */
-export type AntigravityStatus = "Normal" | "Banned" | "AppealSent";
+/**
+ * Mirrors `account_manager::AntigravityStatus`. "Check Antigravity" reads it
+ * from Google's appeal page; the user can still set it by hand.
+ */
+export type AntigravityStatus =
+  | "Normal"
+  | "Banned"
+  | "AppealSent"
+  | "AppealStale";
 
 /** Mirrors `account_manager::GoogleAccount`. */
 export interface GoogleAccount {
@@ -28,6 +35,33 @@ export interface GoogleAccount {
   plan_checked_at: number | null;
   antigravity: AntigravityStatus;
   antigravity_since: number | null;
+  /** When the status was last read from Google's appeal page. */
+  antigravity_checked_at: number | null;
+  /** When the appeal went in ("Appeal sent" turns "Appeal stale" after N days). */
+  appeal_sent_at: number | null;
+}
+
+/** One account's line in a check or appeal run. */
+export interface AntigravityRunItem {
+  account_id: string;
+  email: string;
+  error: string | null;
+  /** Appeals: "submitted", "approved", "not_banned" or "skipped". */
+  outcome: string | null;
+}
+
+export interface AntigravityRun {
+  items: AntigravityRunItem[];
+  accounts: GoogleAccount[];
+  cancelled: boolean;
+  stopped_on_errors: boolean;
+}
+
+/** Emitted as `antigravity-progress` before each account of a run. */
+export interface AntigravityProgress {
+  done: number;
+  total: number;
+  email: string;
 }
 
 export const listGoogleAccounts = () =>
@@ -41,9 +75,21 @@ export const setAntigravityStatus = (
   status: AntigravityStatus,
 ) => invoke<GoogleAccount[]>("set_antigravity_status", { accountId, status });
 
-/** Opens Google's appeal form in the account's own profile, as that account. */
+/** Opens Google's appeal page in the account's own profile, as that account. */
 export const openAntigravityAppeal = (accountId: string) =>
   invoke<void>("open_antigravity_appeal", { accountId });
+
+/** Reads each account's standing from Google's appeal page, one by one. */
+export const checkAntigravity = (accountIds: string[], staleDays: number) =>
+  invoke<AntigravityRun>("check_antigravity", { accountIds, staleDays });
+
+/** Appeals the accounts, Terms of Service acknowledged by the user. */
+export const submitAntigravityAppeals = (accountIds: string[]) =>
+  invoke<AntigravityRun>("submit_antigravity_appeals", { accountIds });
+
+/** Stops the running check or appeal after the account in flight. */
+export const cancelAntigravityRun = () =>
+  invoke<void>("cancel_antigravity_run");
 
 export const refreshProfile = (profileId: string) =>
   invoke<GoogleAccount[]>("refresh_profile", { profileId });
