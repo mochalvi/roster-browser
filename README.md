@@ -47,13 +47,26 @@ profile when the slots fill. You see accounts; the profiles stay out of your way
 - **Per-profile proxy & consistent fingerprint** — inherited from Donut's
   anti-detect engine; each account keeps a stable proxy, timezone, and
   fingerprint.
-- **Google AI plan badge** — every Sync reads each account's plan (Pro, Ultra,
-  …) from Google's own account menu, the same badge Google shows under your
-  avatar. Accounts without a plan show **Free**.
-- **Antigravity status + appeal** — mark an account as *Antigravity OK*,
-  *banned*, or *appeal sent*. A banned account gets an **Appeal** button that
-  opens Google's official suspension appeal form in that account's own profile,
-  already signed in. Google allows only one appeal per account.
+- **Google AI plan badge** — every Sync reads each account's plan (Plus, Pro,
+  Ultra, …) from Google's own account menu, the same badge Google shows under
+  your avatar. Accounts without a plan show **Free**. A plan the latest Sync
+  could not read shows dimmed with a `?` (e.g. `Pro?`) instead of a stale value.
+- **Filters, sort and bulk search** — filter by profile, plan, Antigravity
+  status, session status or *Can be appealed*; sort by profile, email, plan, Antigravity or
+  session status; paste many emails at once (comma or Enter) to find them all.
+  Each card shows which profile and slot (`#1`–`#10`) the account lives in.
+- **Check Antigravity** — one button reads every account's Antigravity status
+  straight from Google's appeal page, one account at a time, with a progress
+  bar and Cancel. Choose *Plus and higher* (faster) or *All accounts*. Results
+  fill in the status automatically: *Antigravity OK*, *banned*, *appeal sent*,
+  or *appeal stale* (appealed more than 3 / 7 / 14 days ago and still
+  restricted — you pick the limit).
+- **Bulk appeals** — banned accounts on Plus or higher get a checkbox. Tick
+  them (or *Select all*), press **Submit appeal**, and accept the Terms of
+  Service once in the confirmation dialog. Roster sends the appeals one by one,
+  re-checks each account first, and stops after 3 errors in a row. Google
+  allows one appeal per account. A **Page** button still opens the appeal page
+  in the account's own profile if you prefer to do it by hand.
 - **Encrypted export / import (`.roster`)** — copy your accounts and their
   sessions to another computer as one password-protected file (AES-256-GCM,
   Argon2id key derivation). The password is verified and the file decrypted
@@ -89,13 +102,16 @@ Sign in to each account inside its Roster profile instead — a session created
 there keeps a consistent fingerprint and proxy from the start, which is also
 what makes it last.
 
-### Why Antigravity status is set by hand
+### How Check Antigravity works
 
-Google reports an Antigravity suspension only through Antigravity's own API,
-which needs Antigravity's sign-in token. Using that token from a third-party
-tool is itself a widely reported ban trigger, so Roster never checks it for
-you. Set the status yourself when Antigravity shows the "disabled … violation
-of Terms of Service" error.
+Google publishes an appeal page for suspended Antigravity accounts
+(`antigravity.google.com/appeal`). It tells a signed-in account whether it is
+restricted, and it is where the appeal is filed. Roster asks that same page,
+using the account's existing Google session from its own profile — the same
+request the page makes when you open it. It never uses Antigravity's IDE
+sign-in token. Checks run one account at a time with a pause between them.
+Profiles routed through a proxy or VPN are skipped for now. A failed check
+keeps the previous status, and you can still set the status by hand.
 
 ### Status
 
@@ -198,13 +214,27 @@ disembunyikan.
   ⚠️ perlu verifikasi · ❌ logout).
 - **Proxy per profil & fingerprint konsisten** — diwarisi dari mesin anti-detect
   Donut; tiap akun punya proxy, timezone, dan fingerprint yang tetap.
-- **Badge paket Google AI** — setiap Sync membaca paket tiap akun (Pro, Ultra,
-  …) dari menu akun Google sendiri, badge yang sama dengan yang Google tampilkan
-  di bawah foto profilmu. Akun tanpa paket tampil **Free**.
-- **Status Antigravity + appeal** — tandai akun sebagai *Antigravity OK*,
-  *banned*, atau *appeal terkirim*. Akun yang banned mendapat tombol **Appeal**
-  yang membuka form appeal resmi Google di profil akun itu sendiri, sudah dalam
-  keadaan login. Google hanya mengizinkan satu kali appeal per akun.
+- **Badge paket Google AI** — setiap Sync membaca paket tiap akun (Plus, Pro,
+  Ultra, …) dari menu akun Google sendiri, badge yang sama dengan yang Google
+  tampilkan di bawah foto profilmu. Akun tanpa paket tampil **Free**. Paket yang
+  gagal terbaca di Sync terakhir tampil pudar dengan tanda `?` (mis. `Pro?`),
+  bukan nilai lama.
+- **Filter, sortir, dan cari banyak email** — filter per profil, paket, status
+  Antigravity, status sesi, atau *Can be appealed*; sortir per profil, email, paket,
+  Antigravity, atau status sesi; tempel banyak email sekaligus (koma atau
+  Enter). Tiap kartu menampilkan profil dan slot (`#1`–`#10`) akunnya.
+- **Check Antigravity** — satu tombol membaca status Antigravity tiap akun
+  langsung dari halaman appeal Google, satu per satu, dengan progress bar dan
+  tombol Cancel. Pilih *Plus ke atas* (lebih cepat) atau *Semua akun*. Hasilnya
+  otomatis mengisi status: *Antigravity OK*, *banned*, *appeal sent*, atau
+  *appeal stale* (sudah appeal lebih dari 3 / 7 / 14 hari tapi masih dibatasi —
+  batasnya kamu pilih).
+- **Appeal massal** — akun banned dengan paket Plus ke atas punya kotak centang.
+  Centang (atau *Select all*), tekan **Submit appeal**, lalu setujui Ketentuan
+  Layanan sekali di dialog konfirmasi. Roster mengirim appeal satu per satu,
+  mengecek ulang tiap akun dulu, dan berhenti kalau 3 error berturut-turut.
+  Google hanya mengizinkan satu appeal per akun. Tombol **Page** tetap membuka
+  halaman appeal di profil akun itu kalau kamu mau mengirim manual.
 - **Export / import terenkripsi (`.roster`)** — salin akun dan sesinya ke
   komputer lain sebagai satu file berpassword (AES-256-GCM, derivasi kunci
   Argon2id). Password diverifikasi dan file didekripsi utuh *sebelum* ada yang
@@ -241,13 +271,16 @@ terbawa. Login-lah ke tiap akun langsung di profil Roster-nya — sesi yang dibu
 di sana punya fingerprint dan proxy yang konsisten sejak awal, dan itulah yang
 membuatnya awet.
 
-### Kenapa status Antigravity diisi manual
+### Cara kerja Check Antigravity
 
-Google hanya memberi tahu suspensi Antigravity lewat API Antigravity sendiri,
-yang butuh token login Antigravity. Memakai token itu dari aplikasi pihak ketiga
-justru banyak dilaporkan sebagai pemicu banned, jadi Roster tidak pernah
-mengeceknya otomatis. Ubah statusnya sendiri saat Antigravity menampilkan error
-"disabled … violation of Terms of Service".
+Google menyediakan halaman appeal untuk akun Antigravity yang disuspensi
+(`antigravity.google.com/appeal`). Halaman itu memberi tahu akun yang login
+apakah sedang dibatasi, dan di situ pula appeal dikirim. Roster bertanya ke
+halaman yang sama memakai sesi Google akun itu dari profilnya sendiri — request
+yang sama dengan saat kamu membuka halamannya. Roster tidak pernah memakai token
+login IDE Antigravity. Pengecekan berjalan satu akun per satu dengan jeda.
+Profil yang memakai proxy atau VPN dilewati untuk sementara. Pengecekan yang
+gagal mempertahankan status sebelumnya, dan status tetap bisa diubah manual.
 
 ### Status
 
