@@ -1,48 +1,30 @@
 # Security Policy
 
-## Reporting Security Issues
+## Supported versions
 
-Thanks for helping keep Donut Browser safe.
+Only the [latest release](https://github.com/mochalvi/roster-browser/releases/latest)
+of Roster Browser receives fixes. Update before reporting.
 
-I take the security of Donut Browser seriously. If you believe you have found a security vulnerability, report it to me through coordinated disclosure.
+## Reporting a vulnerability
 
-Do not report security vulnerabilities through public GitHub issues, discussions, or pull requests.
+Please do not post vulnerability details in a public issue, discussion or pull
+request.
 
-Instead, send an email to [contact@donutbrowser.com](mailto:contact@donutbrowser.com) with the subject line "Security Vulnerability Report".
+Open an issue titled **"Security contact"** with no technical details. The
+maintainer will reply with a private way to share the report. Include, once you
+are in private contact:
 
-Include as much of the following as you can:
+- the Roster version and operating system,
+- what an attacker can do and the steps to reproduce it,
+- any proof of concept.
 
-- The type of issue (e.g., buffer overflow, injection attack, privilege escalation, or cross-site scripting)
-- Full paths of source file(s) related to the manifestation of the issue
-- The location of the affected source code (tag/branch/commit or direct URL)
-- Any special configuration required to reproduce the issue
-- Step-by-step instructions to reproduce the issue
-- Proof-of-concept or exploit code (if possible)
-- Impact of the issue, including how an attacker might exploit the issue
-- Your assessment of the severity level
+You will get an answer within a few days. Please give the fix time to ship
+before you publish anything.
 
-This helps me triage your report faster.
+## Scope
 
-## AI-Assisted Reports
-
-Use AI to find vulnerabilities. Fuzzing, static analysis, a model reading the code: all fine, and some of it works well.
-
-The report itself has to be written by a human, and verified by that human. Before sending, confirm the vulnerability exists in the current code, at the paths you cite, and that you can reproduce it. An unverified model-written report is not a security report; it will be closed without analysis.
-
-Say in your email whether AI was involved and what it did. That disclosure is never held against you. Omitting it is what ends the conversation.
-
-## What to Expect
-
-- Response Time: I will acknowledge receipt of your vulnerability report within 72 hours.
-- Investigation: I will investigate the issue and send you updates on my progress.
-- Resolution: I aim to resolve critical security issues as fast as possible, and no later than 30 days after the initial report.
-- Disclosure: I will coordinate with you on the timing of any public disclosure.
-
-## Contact
-
-For urgent security matters, contact me at [contact@donutbrowser.com](mailto:contact@donutbrowser.com).
-
-For general questions about this security policy, you can also reach out through:
-
-- [GitHub Issues](https://github.com/donutbrowser/donutbrowser/issues) (for non-security questions only)
-- [GitHub Discussions](https://github.com/donutbrowser/donutbrowser/discussions)
+Roster stores Google sessions, cookies and proxy settings on your own computer
+and in `.roster` export files. Issues that expose that data to another user,
+process or machine are in scope. Problems in the upstream
+[Donut Browser](https://github.com/zhom/donutbrowser) engine or in Wayfern can
+be reported to those projects too.

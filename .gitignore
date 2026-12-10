@@ -70,3 +70,8 @@ HANDOFF.md
 .claude/quota-blocked.json
 session-recover.yaml
 # Claude Code session-recovery state
+
+# Local-only: AI agent notes and browser-automation logs
+AGENTS.md
+CLAUDE.md
+.playwright-mcp/

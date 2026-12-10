@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Questions & Discussion
-    url: https://github.com/donutbrowser/donutbrowser/discussions
-    about: Ask questions or discuss ideas here instead of opening an issue.
+  - name: Download the latest release
+    url: https://github.com/mochalvi/roster-browser/releases/latest
+    about: Check that the problem still happens in the newest version first.
