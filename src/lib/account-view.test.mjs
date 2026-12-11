@@ -156,7 +156,7 @@ test("a plan the latest Sync did not read is stale", () => {
   assert.equal(planIsStale(acct("a@gmail.com", "p", 0)), false, "never synced");
 });
 
-test("only a banned account on Plus or higher can be appealed", () => {
+test("a restricted account on Plus or higher can be appealed, again too", () => {
   const banned = (plan, extra = {}) =>
     acct("a@gmail.com", "p", 0, { antigravity: "Banned", plan, ...extra });
   assert.equal(canAppeal(banned("Pro")), true);
@@ -164,8 +164,12 @@ test("only a banned account on Plus or higher can be appealed", () => {
   assert.equal(canAppeal(banned("Ultra")), true);
   assert.equal(canAppeal(banned("Free")), false, "free is never appealed");
   assert.equal(canAppeal(banned(null)), false, "plan not read");
-  assert.equal(canAppeal(banned("Pro", { antigravity: "AppealSent" })), false);
-  assert.equal(canAppeal(banned("Pro", { antigravity: "AppealStale" })), false);
+  assert.equal(canAppeal(banned("Pro", { antigravity: "AppealSent" })), true);
+  assert.equal(canAppeal(banned("Pro", { antigravity: "AppealStale" })), true);
+  assert.equal(
+    canAppeal(banned("Free", { antigravity: "AppealStale" })),
+    false,
+  );
   assert.equal(canAppeal(acct("a@gmail.com", "p", 0)), false, "not banned");
 });
 
@@ -179,6 +183,7 @@ test("the appealable filter shows exactly what can be appealed", () => {
   const f = { ...NO_FILTERS, antigravity: APPEALABLE };
   assert.deepEqual(emails(visibleAccounts(rows, {}, "", f, "profile")), [
     "pro@gmail.com",
+    "sent@gmail.com",
   ]);
 });
 

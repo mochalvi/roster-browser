@@ -21,9 +21,12 @@ export function planIsPaid(plan: string | null): boolean {
   return plan !== null && plan.trim() !== "" && plan.toLowerCase() !== "free";
 }
 
-/** Suspended, never appealed, and on a paid plan (mirrors `antigravity::can_appeal`). */
+/**
+ * Restricted (banned, or appealed and still restricted) on a paid plan
+ * (mirrors `antigravity::can_appeal`). An earlier appeal does not block another.
+ */
 export function canAppeal(account: GoogleAccount): boolean {
-  return account.antigravity === "Banned" && planIsPaid(account.plan);
+  return account.antigravity !== "Normal" && planIsPaid(account.plan);
 }
 
 /**

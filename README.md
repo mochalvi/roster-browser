@@ -61,11 +61,12 @@ profile when the slots fill. You see accounts; the profiles stay out of your way
   fill in the status automatically: *Antigravity OK*, *banned*, *appeal sent*,
   or *appeal stale* (appealed more than 3 / 7 / 14 days ago and still
   restricted — you pick the limit).
-- **Bulk appeals** — banned accounts on Plus or higher get a checkbox. Tick
+- **Bulk appeals** — restricted accounts on Plus or higher get a checkbox:
+  banned ones, and ones already appealed that are still restricted (appeal
+  again, no waiting period). Tick
   them (or *Select all*), press **Submit appeal**, and accept the Terms of
   Service once in the confirmation dialog. Roster sends the appeals one by one,
-  re-checks each account first, and stops after 3 errors in a row. Google
-  allows one appeal per account. A **Page** button still opens the appeal page
+  re-checks each account first, and stops after 3 errors in a row. A **Page** button still opens the appeal page
   in the account's own profile if you prefer to do it by hand.
 - **Encrypted export / import (`.roster`)** — copy your accounts and their
   sessions to another computer as one password-protected file (AES-256-GCM,
@@ -229,12 +230,14 @@ disembunyikan.
   otomatis mengisi status: *Antigravity OK*, *banned*, *appeal sent*, atau
   *appeal stale* (sudah appeal lebih dari 3 / 7 / 14 hari tapi masih dibatasi —
   batasnya kamu pilih).
-- **Appeal massal** — akun banned dengan paket Plus ke atas punya kotak centang.
+- **Appeal massal** — akun yang dibatasi dengan paket Plus ke atas punya kotak
+  centang: yang banned, dan yang sudah pernah appeal tapi masih dibatasi (bisa
+  appeal lagi, tanpa menunggu).
   Centang (atau *Select all*), tekan **Submit appeal**, lalu setujui Ketentuan
   Layanan sekali di dialog konfirmasi. Roster mengirim appeal satu per satu,
   mengecek ulang tiap akun dulu, dan berhenti kalau 3 error berturut-turut.
-  Google hanya mengizinkan satu appeal per akun. Tombol **Page** tetap membuka
-  halaman appeal di profil akun itu kalau kamu mau mengirim manual.
+  Tombol **Page** tetap membuka halaman appeal di profil akun itu kalau kamu
+  mau mengirim manual.
 - **Export / import terenkripsi (`.roster`)** — salin akun dan sesinya ke
   komputer lain sebagai satu file berpassword (AES-256-GCM, derivasi kunci
   Argon2id). Password diverifikasi dan file didekripsi utuh *sebelum* ada yang

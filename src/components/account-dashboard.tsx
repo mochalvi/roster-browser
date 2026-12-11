@@ -447,6 +447,7 @@ export function AccountDashboard() {
   const agCount = (st: AntigravityStatus) =>
     accounts.filter((a) => a.antigravity === st).length;
   const appealable = filtered.filter(canAppeal);
+  const reappeals = appealable.filter((a) => a.antigravity !== "Banned").length;
   const chosen = accounts.filter((a) => selected.has(a.id) && canAppeal(a));
   const checkTargets = accountsToCheck(accounts, skipFree).length;
 
@@ -545,9 +546,10 @@ export function AccountDashboard() {
       {appealable.length > 0 && (
         <div className="flex items-center gap-2 rounded-lg border border-red-500/40 px-3 py-2 text-xs">
           <span>
-            {appealable.length} banned account
+            {appealable.length} restricted account
             {appealable.length === 1 ? "" : "s"} on Plus or higher can be
             appealed
+            {reappeals > 0 ? ` (${reappeals} again)` : ""}
           </span>
           <Button
             size="sm"
@@ -949,15 +951,19 @@ export function AccountDashboard() {
             <DialogDescription>
               For each account below, Roster submits Google's appeal with the
               Antigravity Terms of Service and the Google Privacy Policy
-              acknowledged, as the appeal page requires. Google allows one
-              appeal per account. Each account is checked again first and is
-              skipped if it is no longer suspended.
+              acknowledged, as the appeal page requires. Accounts marked
+              "appealed" get a new appeal on top of the earlier one. Each
+              account is checked again first and is skipped if it is no longer
+              suspended.
             </DialogDescription>
           </DialogHeader>
           <ul className="max-h-48 overflow-y-auto text-xs">
             {chosen.map((a) => (
               <li key={a.id} className="truncate">
                 {a.email} · {a.plan}
+                {a.appeal_sent_at
+                  ? ` · appealed ${agoDays(a.appeal_sent_at)}`
+                  : ""}
               </li>
             ))}
           </ul>

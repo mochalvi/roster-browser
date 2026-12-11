@@ -5,6 +5,12 @@ Roster Browser releases. Download them from
 of [Donut Browser](https://github.com/zhom/donutbrowser); Donut's own history is
 in its repository.
 
+## v0.39.1 (2026-12-11)
+
+- Accounts already appealed (*Appeal sent* or *Appeal stale*) that are still
+  restricted can be ticked and appealed again, with no waiting period. The
+  confirmation lists when each was last appealed.
+
 ## v0.39.0 (2026-12-08)
 
 - **Check Antigravity**: reads each account's Antigravity status from Google's

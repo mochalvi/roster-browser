@@ -157,9 +157,11 @@ pub fn plan_is_paid(plan: Option<&str>) -> bool {
   plan.is_some_and(|p| !p.trim().is_empty() && !p.trim().eq_ignore_ascii_case("free"))
 }
 
-/// Whether an account may be appealed now: suspended, never appealed, paid plan.
+/// Whether an account may be appealed now: restricted (banned, or appealed
+/// before and still restricted) on a paid plan. An earlier appeal does not
+/// block another one; the submit re-checks the account first.
 pub fn can_appeal(status: AntigravityStatus, plan: Option<&str>) -> bool {
-  status == AntigravityStatus::Banned && plan_is_paid(plan)
+  status != AntigravityStatus::Normal && plan_is_paid(plan)
 }
 
 /// The status after a check. A restricted account that was appealed stays
@@ -433,8 +435,9 @@ mod tests {
     assert!(can_appeal(Banned, Some("Ultra")));
     assert!(!can_appeal(Banned, Some("Free")));
     assert!(!can_appeal(Banned, None), "plan not read");
-    assert!(!can_appeal(AppealSent, Some("Pro")), "already appealed");
-    assert!(!can_appeal(AppealStale, Some("Pro")), "already appealed");
+    assert!(can_appeal(AppealSent, Some("Pro")), "appeal again");
+    assert!(can_appeal(AppealStale, Some("Pro")), "appeal again");
+    assert!(!can_appeal(AppealStale, Some("Free")));
     assert!(!can_appeal(Normal, Some("Pro")));
   }
 
