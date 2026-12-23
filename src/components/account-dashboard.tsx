@@ -8,7 +8,9 @@ import {
 } from "@tauri-apps/plugin-dialog";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { IconType } from "react-icons";
 import {
+  LuCircleHelp,
   LuDownload,
   LuExternalLink,
   LuFlag,
@@ -105,6 +107,55 @@ const ANTIGRAVITY: Record<AntigravityStatus, string> = {
   AppealSent: "Appeal sent",
   AppealStale: "Appeal stale",
 };
+
+/** What each button does, for the help dialog, in the order they appear. */
+const HELP: { icon: IconType; name: string; text: string }[] = [
+  {
+    icon: LuRefreshCw,
+    name: "Sync",
+    text: "Asks Google which accounts are signed in, then updates each account's session status and plan. Does not open a browser.",
+  },
+  {
+    icon: LuHeartPulse,
+    name: "Keep Alive",
+    text: "Opens each profile in the background for a few seconds so Google keeps its sessions active, then runs Sync. Takes about half a minute per profile.",
+  },
+  {
+    icon: LuShieldCheck,
+    name: "Check Antigravity",
+    text: "Reads each account's Antigravity status (OK or banned) from Google's appeal page. Nothing is submitted.",
+  },
+  {
+    icon: LuTriangleAlert,
+    name: "Problems only",
+    text: "Shows only accounts that need action: logged out, needs verification, banned, or appeal stale. Click again to show all.",
+  },
+  {
+    icon: LuUpload,
+    name: "Export",
+    text: "Saves all accounts and their profiles, including login sessions, to one password-protected .roster file.",
+  },
+  {
+    icon: LuDownload,
+    name: "Import",
+    text: "Adds the accounts and profiles from a .roster file. What you already have is kept.",
+  },
+  {
+    icon: LuFlag,
+    name: "Submit appeal",
+    text: "Sends Google's appeal for the accounts you ticked, after you confirm. Appears when a restricted account is on Plus or higher.",
+  },
+  {
+    icon: LuFlag,
+    name: "Page",
+    text: "Opens Google's appeal page as that account, starting its browser first if it is closed. Appears when Antigravity is not OK.",
+  },
+  {
+    icon: LuExternalLink,
+    name: "Open",
+    text: "Opens the browser profile signed in as that account.",
+  },
+];
 
 /** Why an account could not be checked or appealed, in words. */
 const RUN_ERRORS: Record<string, string> = {
@@ -231,6 +282,7 @@ export function AccountDashboard() {
   }
 
   // "Check Antigravity" and bulk appeals: one run at a time, with progress.
+  const [helpOpen, setHelpOpen] = useState(false);
   const [checkOpen, setCheckOpen] = useState(false);
   const [skipFree, setSkipFree] = useState(true);
   const [staleDays, setStaleDays] = useState(7);
@@ -511,6 +563,16 @@ export function AccountDashboard() {
         <Button variant="outline" onClick={() => void startImport()}>
           <LuDownload className="size-4" />
           Import
+        </Button>
+        <Button
+          variant="outline"
+          size="icon"
+          className="ml-auto"
+          onClick={() => setHelpOpen(true)}
+          aria-label="Help"
+          title="What each button does"
+        >
+          <LuCircleHelp className="size-4" />
         </Button>
       </div>
 
@@ -869,6 +931,29 @@ export function AccountDashboard() {
           })
         )}
       </div>
+
+      <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>What each button does</DialogTitle>
+            <DialogDescription>
+              Statuses are from the last Sync or Check Antigravity. Run them
+              again for the current state.
+            </DialogDescription>
+          </DialogHeader>
+          <ul className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto text-sm">
+            {HELP.map(({ icon: Icon, name, text }) => (
+              <li key={name} className="flex gap-3">
+                <Icon className="mt-0.5 size-4 shrink-0" />
+                <div className="flex flex-col gap-0.5">
+                  <span className="font-medium">{name}</span>
+                  <span className="text-muted-foreground text-xs">{text}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={checkOpen} onOpenChange={setCheckOpen}>
         <DialogContent>
