@@ -12,9 +12,11 @@ import {
   LuDownload,
   LuExternalLink,
   LuFlag,
+  LuHeartPulse,
   LuRefreshCw,
   LuSearch,
   LuShieldCheck,
+  LuTriangleAlert,
   LuUpload,
 } from "react-icons/lu";
 import { LoadingButton } from "@/components/loading-button";
@@ -45,6 +47,7 @@ import {
   accountsToCheck,
   canAppeal,
   NO_FILTERS,
+  needsAttention,
   planIsStale,
   planOptions,
   type SortKey,
@@ -89,22 +92,11 @@ const SESSIONS: Record<string, string> = {
   unknown: "Not checked",
 };
 
-const STATUS: Record<
-  AccountStatus,
-  { label: string; dot: string; problem: boolean }
-> = {
-  Active: { label: "Active", dot: "bg-emerald-500", problem: false },
-  NeedsVerification: {
-    label: "Needs verification",
-    dot: "bg-amber-500",
-    problem: true,
-  },
-  LoggedOut: { label: "Logged out", dot: "bg-red-500", problem: true },
-  Unknown: {
-    label: "Not checked",
-    dot: "bg-muted-foreground/40",
-    problem: false,
-  },
+const STATUS: Record<AccountStatus, { label: string; dot: string }> = {
+  Active: { label: "Active", dot: "bg-emerald-500" },
+  NeedsVerification: { label: "Needs verification", dot: "bg-amber-500" },
+  LoggedOut: { label: "Logged out", dot: "bg-red-500" },
+  Unknown: { label: "Not checked", dot: "bg-muted-foreground/40" },
 };
 
 const ANTIGRAVITY: Record<AntigravityStatus, string> = {
@@ -135,15 +127,6 @@ function savedStaleDays(): number {
   return STALE_DAY_CHOICES.includes(n) ? n : 7;
 }
 
-/** A session problem or an Antigravity ban: both need the user to act. */
-function needsAttention(account: GoogleAccount): boolean {
-  return (
-    STATUS[account.status].problem ||
-    account.antigravity === "Banned" ||
-    account.antigravity === "AppealStale"
-  );
-}
-
 function agoDays(epochSeconds: number): string {
   const days = Math.floor((Date.now() / 1000 - epochSeconds) / 86400);
   return days <= 0 ? "today" : `${days}d ago`;
@@ -168,6 +151,7 @@ export function AccountDashboard() {
   const [query, setQuery] = useState("");
   const [problemsOnly, setProblemsOnly] = useState(false);
   const [opening, setOpening] = useState<string | null>(null);
+  const [openingPage, setOpeningPage] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [warming, setWarming] = useState(false);
   const [profileNames, setProfileNames] = useState<Record<string, string>>({});
@@ -236,10 +220,13 @@ export function AccountDashboard() {
   }
 
   async function openAppealPage(account: GoogleAccount) {
+    setOpeningPage(account.id);
     try {
       await openAntigravityAppeal(account.id);
     } catch (e) {
       showToast({ type: "error", title: translateBackendError(t, e) });
+    } finally {
+      setOpeningPage(null);
     }
   }
 
@@ -470,8 +457,8 @@ export function AccountDashboard() {
         )}
       </header>
 
-      <div className="flex items-start gap-2">
-        <div className="relative flex-1">
+      <div className="flex flex-wrap items-start gap-2">
+        <div className="relative basis-full">
           <LuSearch className="absolute top-2.5 left-2 size-4 text-muted-foreground" />
           <Textarea
             className="max-h-32 min-h-9 resize-none py-2 pl-8"
@@ -482,19 +469,24 @@ export function AccountDashboard() {
             aria-label="Search accounts"
           />
         </div>
-        <Button
-          variant={problemsOnly ? "default" : "outline"}
-          onClick={() => setProblemsOnly((v) => !v)}
-        >
-          Problems only
-        </Button>
         <LoadingButton
           variant="outline"
+          className="h-9"
           isLoading={syncing}
           onClick={() => void sync()}
         >
           <LuRefreshCw className="size-4" />
           Sync
+        </LoadingButton>
+        <LoadingButton
+          variant="outline"
+          className="h-9"
+          isLoading={warming}
+          onClick={() => void keepAlive()}
+          title="Open each profile briefly so Google keeps the session alive"
+        >
+          <LuHeartPulse className="size-4" />
+          Keep Alive
         </LoadingButton>
         <Button
           variant="outline"
@@ -505,14 +497,13 @@ export function AccountDashboard() {
           <LuShieldCheck className="size-4" />
           Check Antigravity
         </Button>
-        <LoadingButton
-          variant="outline"
-          isLoading={warming}
-          onClick={() => void keepAlive()}
-          title="Open each profile briefly so Google keeps the session alive"
+        <Button
+          variant={problemsOnly ? "default" : "outline"}
+          onClick={() => setProblemsOnly((v) => !v)}
         >
-          Keep alive
-        </LoadingButton>
+          <LuTriangleAlert className="size-4" />
+          Problems only
+        </Button>
         <Button variant="outline" onClick={() => void startExport()}>
           <LuUpload className="size-4" />
           Export
@@ -850,18 +841,22 @@ export function AccountDashboard() {
                     </SelectContent>
                   </Select>
                   {account.antigravity !== "Normal" && (
-                    <Button
+                    <LoadingButton
                       size="sm"
                       variant="outline"
+                      className="h-8"
+                      isLoading={openingPage === account.id}
+                      disabled={openingPage !== null}
                       onClick={() => void openAppealPage(account)}
-                      title="Open Google's appeal page in this account's profile"
+                      title="Open Google's appeal page in this account's profile, starting its browser first if it is closed"
                     >
                       <LuFlag className="size-4" />
                       Page
-                    </Button>
+                    </LoadingButton>
                   )}
                   <LoadingButton
                     size="sm"
+                    className="h-8"
                     isLoading={opening === account.id}
                     onClick={() => void onOpen(account)}
                   >

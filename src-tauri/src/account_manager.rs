@@ -110,8 +110,8 @@ pub struct ListAccountEntry {
   pub avatar_url: Option<String>,
   /// 0-based position, which is the `authuser` index.
   pub authuser_index: usize,
-  /// Google's "valid session" flag for the row, when present. `false` means the
-  /// cookie is there but the session needs re-auth.
+  /// `false` when Google still lists the account but its session has ended, so
+  /// it needs a fresh login. Parsers report `true`; a live Sync finds out.
   pub valid: bool,
   /// Filled in by a live Sync from Google's account menu; parsers leave it
   /// `None`, which keeps whatever plan was known before.
@@ -185,8 +185,8 @@ pub fn parse_list_accounts(body: &str) -> Vec<ListAccountEntry> {
     // shortcut: a listed account is reported Active. ListAccounts does carry a
     // per-row valid-session flag, but its index drifts and the leading integer
     // is NOT it (it is 1 for normal accounts, which wrongly flagged every
-    // account as needing re-auth). Upgrade: parse the real flag to detect a
-    // genuinely stale-but-listed session.
+    // account as needing re-auth). A live Sync clears `valid` when Google's
+    // account menu refuses the session.
     let valid = true;
     let mut strings: Vec<&str> = Vec::new();
     for item in items {
@@ -336,7 +336,7 @@ pub fn reconcile_profile_accounts(
     let status = if entry.valid {
       AccountStatus::Active
     } else {
-      AccountStatus::NeedsVerification
+      AccountStatus::LoggedOut
     };
     if let Some(prev) = existing.iter().find(|a| a.email == entry.email) {
       result.push(GoogleAccount {
@@ -542,6 +542,19 @@ impl AccountManager {
     }
     self.save(&data)?;
     Ok(data.accounts)
+  }
+
+  /// Record that Google no longer accepts this account's session.
+  pub fn mark_logged_out(&self, account_id: &str) -> Result<(), String> {
+    let _g = self.lock.lock().unwrap_or_else(|p| p.into_inner());
+    let mut data = self.load()?;
+    let account = data
+      .accounts
+      .iter_mut()
+      .find(|a| a.id == account_id)
+      .ok_or("ACCOUNT_NOT_FOUND")?;
+    account.status = AccountStatus::LoggedOut;
+    self.save(&data)
   }
 
   /// Record a status read from (or an appeal answered by) Google. Returns the
@@ -793,8 +806,13 @@ mod tests {
   }
 
   #[test]
-  fn a_needs_verification_row_maps_to_that_status() {
-    let out = reconcile_profile_accounts("p1", &[], &[entry("x@gmail.com", 0, false)], 1);
-    assert_eq!(out[0].status, AccountStatus::NeedsVerification);
+  fn a_listed_account_with_an_ended_session_is_logged_out() {
+    let existing = [acct("x@gmail.com", "p1", 0)];
+    let out = reconcile_profile_accounts("p1", &existing, &[entry("x@gmail.com", 0, false)], 1);
+    assert_eq!(out.len(), 1);
+    assert_eq!(out[0].status, AccountStatus::LoggedOut);
+    assert_eq!(out[0].plan.as_deref(), Some("Pro"), "last known plan kept");
+    let out = reconcile_profile_accounts("p1", &out, &[entry("x@gmail.com", 0, true)], 2);
+    assert_eq!(out[0].status, AccountStatus::Active, "logged in again");
   }
 }

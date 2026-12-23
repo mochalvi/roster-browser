@@ -5,6 +5,7 @@ import {
   accountsToCheck,
   canAppeal,
   NO_FILTERS,
+  needsAttention,
   planIsStale,
   planOptions,
   searchTerms,
@@ -227,4 +228,32 @@ test("plus ranks between pro and free", () => {
     acct("pro@gmail.com", "p", 2, { plan: "Pro" }),
   ];
   assert.deepEqual(planOptions(rows), ["Pro", "Plus", "Free"]);
+});
+
+test("logged-out accounts show under Needs login and Problems only", () => {
+  const rows = [
+    acct("ok@gmail.com", "p2", 0),
+    acct("out@gmail.com", "p2", 1, { status: "LoggedOut" }),
+    acct("verify@gmail.com", "p2", 2, { status: "NeedsVerification" }),
+    acct("new@gmail.com", "p2", 3, { status: "Unknown" }),
+    acct("ban@gmail.com", "p2", 4, { antigravity: "Banned" }),
+    acct("sent@gmail.com", "p2", 5, { antigravity: "AppealSent" }),
+    acct("stale@gmail.com", "p2", 6, { antigravity: "AppealStale" }),
+  ];
+  const needsLogin = { ...NO_FILTERS, session: "needsLogin" };
+  assert.deepEqual(
+    emails(visibleAccounts(rows, names, "", needsLogin, "profile")),
+    ["out@gmail.com", "verify@gmail.com"],
+  );
+  const problems = rows.filter(needsAttention);
+  assert.deepEqual(emails(problems), [
+    "out@gmail.com",
+    "verify@gmail.com",
+    "ban@gmail.com",
+    "stale@gmail.com",
+  ]);
+  assert.deepEqual(
+    emails(visibleAccounts(problems, names, "", needsLogin, "profile")),
+    ["out@gmail.com", "verify@gmail.com"],
+  );
 });

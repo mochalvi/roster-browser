@@ -74,6 +74,15 @@ export function sessionGroup(status: AccountStatus): SessionGroup {
   return "needsLogin";
 }
 
+/** A session problem or an Antigravity ban: both need the user to act. */
+export function needsAttention(account: GoogleAccount): boolean {
+  return (
+    sessionGroup(account.status) === "needsLogin" ||
+    account.antigravity === "Banned" ||
+    account.antigravity === "AppealStale"
+  );
+}
+
 /**
  * A plan the latest Sync did not read: Google's menu answered nothing usable
  * (often a 401 for an account whose session needs a fresh login), so the

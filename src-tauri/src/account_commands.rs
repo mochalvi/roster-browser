@@ -144,11 +144,24 @@ async fn fetch_list_accounts(profile_id: &str) -> Result<Vec<ListAccountEntry>, 
   }
   let mut entries = parse_list_accounts(&body);
   for entry in &mut entries {
-    // A plan that cannot be read stays None, which keeps the last known one.
-    let plan = fetch_plan(&client, &cookie_header, entry).await;
-    entry.plan = plan;
+    match fetch_plan(&client, &cookie_header, entry).await {
+      PlanRead::Plan(plan) => entry.plan = Some(plan),
+      // ListAccounts still lists an account whose session has ended.
+      PlanRead::SignedOut => entry.valid = false,
+      // The plan stays None, which keeps the last known one.
+      PlanRead::Unread => {}
+    }
   }
   Ok(entries)
+}
+
+/// What Google's account menu answered for one account.
+enum PlanRead {
+  Plan(String),
+  /// Google refused the session: the account needs a fresh login.
+  SignedOut,
+  /// Nothing usable (network, server error, another account's header).
+  Unread,
 }
 
 /// One account's plan from the account-menu widget Google shows at the avatar,
@@ -159,7 +172,7 @@ async fn fetch_plan(
   client: &reqwest::Client,
   cookie_header: &str,
   entry: &ListAccountEntry,
-) -> Option<String> {
+) -> PlanRead {
   let url = format!(
     "https://ogs.google.com/u/{}/widget/account?cn=account&origin=https%3A%2F%2Fwww.google.com&hl=en",
     entry.authuser_index
@@ -178,7 +191,7 @@ async fn fetch_plan(
       continue;
     };
     if resp.status() == reqwest::StatusCode::UNAUTHORIZED {
-      return None;
+      return PlanRead::SignedOut;
     }
     if !resp.status().is_success() {
       continue;
@@ -187,10 +200,10 @@ async fn fetch_plan(
       continue;
     };
     if let Some(plan) = parse_account_plan(&body, &entry.email) {
-      return Some(plan);
+      return PlanRead::Plan(plan);
     }
   }
-  None
+  PlanRead::Unread
 }
 
 /// The profile's google.com cookies as one `Cookie` header value.
@@ -277,7 +290,8 @@ pub async fn open_google_account(
 }
 
 /// Open Google's Antigravity appeal page in the account's own profile, signed
-/// in as that account.
+/// in as that account. A closed browser is started first and the page opened
+/// once it is up, rather than handed to the launch itself.
 #[tauri::command]
 pub async fn open_antigravity_appeal(
   app_handle: tauri::AppHandle,
@@ -285,6 +299,17 @@ pub async fn open_antigravity_appeal(
 ) -> Result<(), String> {
   let account = find_account(&account_id)?;
   let url = crate::antigravity::appeal_page_url(account.authuser_index);
+  let profile = account_profile(&account)?;
+  let running = BrowserRunner::instance()
+    .check_browser_status(app_handle.clone(), &profile)
+    .await
+    .map_err(|e| e.to_string())?;
+  if !running {
+    crate::browser_runner::launch_browser_profile(app_handle.clone(), profile, None, None).await?;
+    // Tabs restored from the last session come up first, so the appeal page
+    // opens after them and ends up in front.
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+  }
   launch_account_profile(app_handle, &account, url).await
 }
 
@@ -422,6 +447,7 @@ pub async fn check_antigravity(
       Some(Err(e)) => Err(e.clone()),
       None => Err("PROFILE_NOT_FOUND".to_string()),
     };
+    note_needs_login(account, result.as_ref().err());
     items.push(AntigravityRunItem {
       account_id: account.id.clone(),
       email: account.email.clone(),
@@ -439,6 +465,16 @@ pub async fn check_antigravity(
     cancelled,
     stopped_on_errors: false,
   })
+}
+
+/// Show an account the appeal page found signed out as logged out right away;
+/// the next Sync makes it active again once it is logged in.
+fn note_needs_login(account: &GoogleAccount, error: Option<&String>) {
+  if error.is_some_and(|e| e == "NEEDS_LOGIN") {
+    if let Err(e) = AccountManager::instance().mark_logged_out(&account.id) {
+      log::warn!("Logged-out status not saved err=\"{e}\"");
+    }
+  }
 }
 
 async fn check_one(
@@ -515,6 +551,7 @@ pub async fn submit_antigravity_appeals(
       Some(Err(e)) => Err(e.clone()),
       None => Err("PROFILE_NOT_FOUND".to_string()),
     };
+    note_needs_login(account, result.as_ref().err());
     match &result {
       Ok(_) => errors_in_a_row = 0,
       Err(_) => errors_in_a_row += 1,
@@ -590,6 +627,16 @@ fn find_account(account_id: &str) -> Result<GoogleAccount, String> {
     .ok_or_else(|| "ACCOUNT_NOT_FOUND".to_string())
 }
 
+/// The slot profile holding the account's session.
+fn account_profile(account: &GoogleAccount) -> Result<crate::profile::BrowserProfile, String> {
+  let profile_uuid =
+    uuid::Uuid::parse_str(&account.profile_id).map_err(|_| "PROFILE_NOT_FOUND".to_string())?;
+  ProfileManager::instance()
+    .lookup_profile(&profile_uuid)
+    .map_err(|e| e.to_string())?
+    .ok_or_else(|| "PROFILE_NOT_FOUND".to_string())
+}
+
 /// Launch (or reuse) the account's slot profile at `url`. If the profile is
 /// already running, Donut opens the URL as a new tab in that window.
 async fn launch_account_profile(
@@ -597,13 +644,7 @@ async fn launch_account_profile(
   account: &GoogleAccount,
   url: String,
 ) -> Result<(), String> {
-  let profile_uuid =
-    uuid::Uuid::parse_str(&account.profile_id).map_err(|_| "PROFILE_NOT_FOUND".to_string())?;
-  let profile = ProfileManager::instance()
-    .lookup_profile(&profile_uuid)
-    .map_err(|e| e.to_string())?
-    .ok_or("PROFILE_NOT_FOUND")?;
-
+  let profile = account_profile(account)?;
   crate::browser_runner::launch_browser_profile(app_handle, profile, Some(url), None)
     .await
     .map(|_| ())
