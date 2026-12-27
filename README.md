@@ -68,6 +68,16 @@ profile when the slots fill. You see accounts; the profiles stay out of your way
   Service once in the confirmation dialog. Roster sends the appeals one by one,
   re-checks each account first, and stops after 3 errors in a row. A **Page** button still opens the appeal page
   in the account's own profile if you prefer to do it by hand.
+- **Find accounts Google wants verified** — import Antigravity (agy) sessions
+  from OmniRoute, 9router, sub2api, Antigravity-Manager or a template, and
+  **Check Antigravity** also tests them. Accounts that need it get a **Verify**
+  button, which opens Google's page in the right profile, as the right account.
+  You complete the steps yourself, then press **Check again**.
+- **Totals and duplicates** — unique accounts, duplicates (the same account in
+  more than one profile), accounts that need verification, and agy sessions with
+  or without an account. Click a total to filter by it.
+- **Remove from list** — take an account that needs login off the list. Nothing
+  changes at Google, and it comes back once you sign in again and run Sync.
 - **Encrypted export / import (`.roster`)** — copy your accounts and their
   sessions to another computer as one password-protected file (AES-256-GCM,
   Argon2id key derivation). The password is verified and the file decrypted
@@ -109,10 +119,17 @@ Google publishes an appeal page for suspended Antigravity accounts
 (`antigravity.google.com/appeal`). It tells a signed-in account whether it is
 restricted, and it is where the appeal is filed. Roster asks that same page,
 using the account's existing Google session from its own profile — the same
-request the page makes when you open it. It never uses Antigravity's IDE
-sign-in token. Checks run one account at a time with a pause between them.
-Profiles routed through a proxy or VPN are skipped for now. A failed check
-keeps the previous status, and you can still set the status by hand.
+request the page makes when you open it. Checks run one account at a time with
+a pause between them. Profiles routed through a proxy or VPN are skipped for
+now. A failed check keeps the previous status, and you can still set the status
+by hand.
+
+The appeal page does not say whether Google wants an account verified. Only if
+you import agy sessions, Roster also sends one small test request with the
+session of each account that is not banned, which uses a little of its quota.
+Of each session Roster keeps the email, refresh token and project ID, encrypted
+on your computer. Using these sessions outside Antigravity may carry a risk of
+suspension, so import only accounts you accept that for.
 
 ### Status
 
@@ -238,6 +255,17 @@ disembunyikan.
   mengecek ulang tiap akun dulu, dan berhenti kalau 3 error berturut-turut.
   Tombol **Page** tetap membuka halaman appeal di profil akun itu kalau kamu
   mau mengirim manual.
+- **Temukan akun yang perlu diverifikasi Google** — import sesi Antigravity (agy)
+  dari OmniRoute, 9router, sub2api, Antigravity-Manager, atau template, lalu
+  **Check Antigravity** ikut mengetesnya. Akun yang perlu verifikasi mendapat
+  tombol **Verify** yang membuka halaman Google di profil dan akun yang tepat.
+  Langkah verifikasinya kamu selesaikan sendiri, lalu tekan **Check again**.
+- **Total dan duplikat** — jumlah akun unik, duplikat (akun yang sama di lebih
+  dari satu profil), akun yang perlu verifikasi, serta sesi agy yang punya atau
+  tidak punya akun. Klik angkanya untuk memfilter.
+- **Hapus dari daftar** — keluarkan akun yang perlu login dari daftar. Tidak ada
+  yang berubah di Google, dan akunnya muncul lagi setelah kamu login ulang dan
+  menjalankan Sync.
 - **Export / import terenkripsi (`.roster`)** — salin akun dan sesinya ke
   komputer lain sebagai satu file berpassword (AES-256-GCM, derivasi kunci
   Argon2id). Password diverifikasi dan file didekripsi utuh *sebelum* ada yang
@@ -280,10 +308,17 @@ Google menyediakan halaman appeal untuk akun Antigravity yang disuspensi
 (`antigravity.google.com/appeal`). Halaman itu memberi tahu akun yang login
 apakah sedang dibatasi, dan di situ pula appeal dikirim. Roster bertanya ke
 halaman yang sama memakai sesi Google akun itu dari profilnya sendiri — request
-yang sama dengan saat kamu membuka halamannya. Roster tidak pernah memakai token
-login IDE Antigravity. Pengecekan berjalan satu akun per satu dengan jeda.
-Profil yang memakai proxy atau VPN dilewati untuk sementara. Pengecekan yang
-gagal mempertahankan status sebelumnya, dan status tetap bisa diubah manual.
+yang sama dengan saat kamu membuka halamannya. Pengecekan berjalan satu akun per
+satu dengan jeda. Profil yang memakai proxy atau VPN dilewati untuk sementara.
+Pengecekan yang gagal mempertahankan status sebelumnya, dan status tetap bisa
+diubah manual.
+
+Halaman appeal tidak memberi tahu apakah Google meminta verifikasi. Hanya kalau
+kamu mengimpor sesi agy, Roster juga mengirim satu permintaan tes kecil dengan
+sesi tiap akun yang tidak banned, yang memakai sedikit kuotanya. Dari tiap sesi,
+Roster hanya menyimpan email, refresh token, dan project ID, terenkripsi di
+komputermu. Memakai sesi ini di luar Antigravity bisa berisiko suspend, jadi
+import hanya akun yang risikonya kamu terima.
 
 ### Status
 
