@@ -5347,7 +5347,8 @@
       "unknownOwner": "令牌已失效，所有者未知：{{n}}",
       "notAgy": "不是 agy 会话，已跳过：{{n}}",
       "unread": "无法读取，请重试：{{n}}",
-      "deleteFile": "现在请删除已导入的文件。"
+      "deleteFile": "现在请删除已导入的文件。",
+      "needsEmail": "已跳过，请补充邮箱（部分配置文件使用代理或 VPN）：{{n}}"
     },
     "guide": {
       "omniroute": "1. 打开 OmniRoute 控制台，在侧边栏的 Configuration 下点击 \"Storage\"。\n2. 在 Storage 卡片上点击 \"Export JSON\"。\n3. 在此选择 omniroute-legacy-backup-….json 文件。\n不要使用 \"Export Database\"：该文件无法读取。",

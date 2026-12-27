@@ -144,6 +144,9 @@ export function AgyImportDialog({
             {result.unread > 0 && (
               <li>{t("agy.import.unread", { n: result.unread })}</li>
             )}
+            {result.needs_email > 0 && (
+              <li>{t("agy.import.needsEmail", { n: result.needs_email })}</li>
+            )}
             <li className="font-medium">{t("agy.import.deleteFile")}</li>
           </ul>
         ) : (

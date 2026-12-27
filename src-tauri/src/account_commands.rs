@@ -342,6 +342,29 @@ pub async fn list_agy_sessions() -> Result<Vec<crate::agy::AgySessionInfo>, Stri
   crate::agy::list_info()
 }
 
+fn routed_accounts() -> Result<crate::agy::RoutedAccounts, String> {
+  let routed: std::collections::HashSet<String> = ProfileManager::instance()
+    .list_profiles()
+    .map_err(|e| e.to_string())?
+    .into_iter()
+    .filter(|p| p.proxy_id.is_some() || p.vpn_id.is_some())
+    .map(|p| p.id.to_string())
+    .collect();
+  let (behind, direct): (Vec<_>, Vec<_>) = AccountManager::instance()
+    .list()?
+    .into_iter()
+    .partition(|a| routed.contains(&a.profile_id));
+  let mut direct_only: std::collections::HashSet<String> =
+    direct.iter().map(|a| a.email.to_lowercase()).collect();
+  for account in &behind {
+    direct_only.remove(&account.email.to_lowercase());
+  }
+  Ok(crate::agy::RoutedAccounts {
+    direct_only,
+    any: !routed.is_empty(),
+  })
+}
+
 /// The sessions in a chosen file, or in pasted text when there is no file.
 fn agy_source(
   path: Option<String>,
@@ -368,7 +391,7 @@ pub async fn import_agy_sessions(
   path: Option<String>,
   text: Option<String>,
 ) -> Result<crate::agy::AgyImport, String> {
-  crate::agy::import(agy_source(path, text)?).await
+  crate::agy::import(agy_source(path, text)?, &routed_accounts()?).await
 }
 
 /// Test one account's agy session now. The appeal page is asked first: it
@@ -377,6 +400,9 @@ pub async fn import_agy_sessions(
 async fn test_agy(account: &GoogleAccount) -> Result<crate::agy::Verdict, String> {
   if crate::agy::clients().is_empty() {
     return Err("AGY_CLIENT_MISSING".to_string());
+  }
+  if !routed_accounts()?.may_ask(Some(&account.email)) {
+    return Err("PROXY_ROUTING_NOT_SUPPORTED".to_string());
   }
   let mut client = antigravity_client(&account.profile_id).await?;
   let session = client.open(account.authuser_index, &account.email).await;
@@ -546,6 +572,7 @@ pub async fn check_antigravity(
   // One session serves every profile its account is in, so it is tested once.
   let mut agy_tested = std::collections::HashSet::new();
   let has_agy_client = !crate::agy::clients().is_empty();
+  let routed = routed_accounts()?;
 
   for (i, account) in accounts.iter().enumerate() {
     if ANTIGRAVITY_CANCEL.load(Ordering::SeqCst) {
@@ -575,7 +602,8 @@ pub async fn check_antigravity(
     // Only an account the appeal page just found not banned is tested.
     let not_banned = result
       .as_ref()
-      .is_ok_and(|a| a.antigravity == AntigravityStatus::Normal);
+      .is_ok_and(|a| a.antigravity == AntigravityStatus::Normal)
+      && routed.may_ask(Some(&account.email));
     let agy_error =
       if not_banned && has_agy_client && agy_tested.insert(account.email.to_lowercase()) {
         crate::agy::check(&account.email, crate::proxy_manager::now_secs())

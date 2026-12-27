@@ -24,6 +24,7 @@ export interface AgyImport {
   unknown_owner: number;
   not_agy: number;
   unread: number;
+  needs_email: number;
   sessions: AgySession[];
 }
 

@@ -339,6 +339,24 @@ fn merge(sessions: &mut Vec<AgySession>, incoming: Vec<AgySession>) -> (usize, u
   (added, updated)
 }
 
+/// Which accounts Google may be asked about. Requests here leave from the real
+/// IP, so an account in a proxied or VPN profile must not be among them.
+#[derive(Debug, Clone, Default)]
+pub struct RoutedAccounts {
+  /// Lower-case emails known to be in direct profiles only.
+  pub direct_only: std::collections::HashSet<String>,
+  /// Whether any profile uses a proxy or VPN.
+  pub any: bool,
+}
+
+impl RoutedAccounts {
+  /// Sync skips routed profiles, so an account Roster does not know, or a token
+  /// with no email, may well be in one: with any such profile it is refused.
+  pub fn may_ask(&self, email: Option<&str>) -> bool {
+    !self.any || email.is_some_and(|e| self.direct_only.contains(&e.to_lowercase()))
+  }
+}
+
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct AgyImport {
   pub added: usize,
@@ -349,13 +367,15 @@ pub struct AgyImport {
   pub not_agy: usize,
   /// Could not ask Google whose token it is (network, or no client installed).
   pub unread: usize,
+  /// No email, and asking Google could expose a proxied account's real IP.
+  pub needs_email: usize,
   pub sessions: Vec<AgySessionInfo>,
 }
 
 /// Store the sessions of a file. A session that names its owner is stored as it
 /// is; Google is only asked about the ones without an email, or about several
 /// tokens claiming the same one, where the first that still works is kept.
-pub async fn import(found: Vec<FileSession>) -> Result<AgyImport, String> {
+pub async fn import(found: Vec<FileSession>, routed: &RoutedAccounts) -> Result<AgyImport, String> {
   let clients = clients();
   let http = http_client()?;
   let mut result = AgyImport::default();
@@ -379,6 +399,13 @@ pub async fn import(found: Vec<FileSession>) -> Result<AgyImport, String> {
   for file in &found {
     if let Some(email) = file.email.as_deref().filter(|e| !repeated(e)) {
       keep.push(session(file, email.to_string()));
+      continue;
+    }
+    if !routed.may_ask(file.email.as_deref()) {
+      match &file.email {
+        Some(email) => fallback.push(session(file, email.clone())),
+        None => result.needs_email += 1,
+      }
       continue;
     }
     match exchange(&http, &clients, &file.refresh_token).await {
@@ -845,6 +872,22 @@ mod tests {
       Some("andi@gmail.com")
     );
     assert_eq!(email_of("garbage"), None);
+  }
+
+  #[test]
+  fn google_is_not_asked_about_accounts_behind_a_proxy() {
+    let direct = RoutedAccounts::default();
+    assert!(direct.may_ask(Some("a@gmail.com")) && direct.may_ask(None));
+    let routed = RoutedAccounts {
+      direct_only: ["a@gmail.com".to_string()].into(),
+      any: true,
+    };
+    assert!(routed.may_ask(Some("A@gmail.com")));
+    assert!(
+      !routed.may_ask(Some("b@gmail.com")),
+      "not known to be direct"
+    );
+    assert!(!routed.may_ask(None), "it could be a proxied account's");
   }
 
   #[test]

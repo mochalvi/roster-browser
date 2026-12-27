@@ -5347,7 +5347,8 @@
       "unknownOwner": "無効なトークン、所有者不明: {{n}}",
       "notAgy": "agy セッションではないためスキップ: {{n}}",
       "unread": "読み取れませんでした。再試行してください: {{n}}",
-      "deleteFile": "インポートしたファイルを削除してください。"
+      "deleteFile": "インポートしたファイルを削除してください。",
+      "needsEmail": "スキップ、メールを追加してください (プロキシまたは VPN を使うプロファイルがあります): {{n}}"
     },
     "guide": {
       "omniroute": "1. OmniRoute のダッシュボードを開き、サイドバーの Configuration にある \"Storage\" をクリックします。\n2. Storage カードで \"Export JSON\" をクリックします。\n3. omniroute-legacy-backup-….json をここで選択します。\n\"Export Database\" は使わないでください。そのファイルは読み取れません。",

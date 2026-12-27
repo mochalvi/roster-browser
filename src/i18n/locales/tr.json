@@ -5347,7 +5347,8 @@
       "unknownOwner": "Token geçersiz, sahibi bilinmiyor: {{n}}",
       "notAgy": "agy oturumu değil, atlanan: {{n}}",
       "unread": "Okunamadı, yeniden deneyin: {{n}}",
-      "deleteFile": "Şimdi içe aktardığınız dosyayı silin."
+      "deleteFile": "Şimdi içe aktardığınız dosyayı silin.",
+      "needsEmail": "Atlandı, e-postayı ekleyin (bazı profiller proxy veya VPN kullanıyor): {{n}}"
     },
     "guide": {
       "omniroute": "1. OmniRoute panelini açın. Kenar çubuğunda Configuration altında \"Storage\" öğesine tıklayın.\n2. Storage kartında \"Export JSON\" öğesine tıklayın.\n3. omniroute-legacy-backup-….json dosyasını burada seçin.\n\"Export Database\" kullanmayın: o dosya okunamaz.",

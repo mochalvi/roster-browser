@@ -5403,7 +5403,8 @@
       "unknownOwner": "Jeton non valide, propriétaire inconnu : {{n}}",
       "notAgy": "Pas une session agy, ignorées : {{n}}",
       "unread": "Lecture impossible, réessayez : {{n}}",
-      "deleteFile": "Supprimez maintenant le fichier importé."
+      "deleteFile": "Supprimez maintenant le fichier importé.",
+      "needsEmail": "Ignorées, ajoutez l'e-mail (certains profils utilisent un proxy ou un VPN) : {{n}}"
     },
     "guide": {
       "omniroute": "1. Ouvrez le tableau de bord OmniRoute. Dans la barre latérale, sous Configuration, cliquez sur \"Storage\".\n2. Sur la carte Storage, cliquez sur \"Export JSON\".\n3. Choisissez ici le fichier omniroute-legacy-backup-….json.\nN'utilisez pas \"Export Database\" : ce fichier est illisible ici.",

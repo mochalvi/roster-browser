@@ -5347,7 +5347,8 @@
       "unknownOwner": "Token không còn hiệu lực, không rõ chủ sở hữu: {{n}}",
       "notAgy": "Không phải phiên agy, đã bỏ qua: {{n}}",
       "unread": "Không đọc được, hãy thử lại: {{n}}",
-      "deleteFile": "Bây giờ hãy xóa tệp đã nhập."
+      "deleteFile": "Bây giờ hãy xóa tệp đã nhập.",
+      "needsEmail": "Đã bỏ qua, hãy thêm email (một số hồ sơ dùng proxy hoặc VPN): {{n}}"
     },
     "guide": {
       "omniroute": "1. Mở bảng điều khiển OmniRoute. Ở thanh bên, mục Configuration, bấm \"Storage\".\n2. Trên thẻ Storage, bấm \"Export JSON\".\n3. Chọn tệp omniroute-legacy-backup-….json tại đây.\nKhông dùng \"Export Database\": tệp đó không đọc được.",
