@@ -625,7 +625,7 @@ export function AccountDashboard() {
   const checkTargets = accountsToCheck(accounts, skipFree).length;
 
   return (
-    <div className="mx-auto flex h-full w-full max-w-4xl flex-col gap-4 p-4">
+    <div className="mx-auto flex h-full w-full max-w-5xl flex-col gap-4 p-4">
       <header className="flex flex-col gap-1">
         <h1 className="text-xl font-semibold">Accounts</h1>
         <p className="text-sm text-muted-foreground">
@@ -889,7 +889,7 @@ export function AccountDashboard() {
         <Select value={filters.agy} onValueChange={setFilter("agy")}>
           <SelectTrigger
             size="sm"
-            className="h-8 w-44 text-xs"
+            className="h-8 w-40 text-xs"
             aria-label={t("agy.filter.label")}
           >
             <SelectValue />
@@ -998,8 +998,8 @@ export function AccountDashboard() {
                 )}
 
                 <div className="flex min-w-0 flex-1 flex-col">
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate font-medium text-sm">
+                  <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                    <span className="max-w-full truncate font-medium text-sm">
                       {account.display_name || account.email}
                     </span>
                     <Badge
