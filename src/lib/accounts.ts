@@ -48,6 +48,8 @@ export interface AntigravityRunItem {
   error: string | null;
   /** Appeals: "submitted", "approved", "not_banned" or "skipped". */
   outcome: string | null;
+  /** Checks: why the account's agy session could not be tested. */
+  agy_error: string | null;
 }
 
 export interface AntigravityRun {

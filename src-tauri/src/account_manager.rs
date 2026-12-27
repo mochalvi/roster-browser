@@ -95,6 +95,11 @@ pub struct GoogleAccount {
   /// When the appeal went in, for the "Appeal sent" → "Appeal stale" limit.
   #[serde(default)]
   pub appeal_sent_at: Option<u64>,
+  /// Removed from the list by the user. Google keeps listing an account whose
+  /// session ended, so a Sync would bring it straight back; it stays out of
+  /// sight, tags and all, until it is signed in again.
+  #[serde(default)]
+  pub hidden: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize, Default)]
@@ -347,6 +352,9 @@ pub fn reconcile_profile_accounts(
         avatar_url: entry.avatar_url.clone().or_else(|| prev.avatar_url.clone()),
         plan: entry.plan.clone().or_else(|| prev.plan.clone()),
         plan_checked_at: entry.plan.as_ref().map(|_| now).or(prev.plan_checked_at),
+        // Only a plan read proves the session works: an unread menu also
+        // leaves the entry valid.
+        hidden: prev.hidden && !(entry.valid && entry.plan.is_some()),
         ..prev.clone()
       });
     } else {
@@ -367,6 +375,7 @@ pub fn reconcile_profile_accounts(
         antigravity_since: None,
         antigravity_checked_at: None,
         appeal_sent_at: None,
+        hidden: false,
       });
     }
   }
@@ -413,6 +422,10 @@ pub fn remap_imported_accounts(
 
 // --- Persistence + Tauri surface ------------------------------------------
 
+fn visible(accounts: Vec<GoogleAccount>) -> Vec<GoogleAccount> {
+  accounts.into_iter().filter(|a| !a.hidden).collect()
+}
+
 pub struct AccountManager {
   lock: Mutex<()>,
 }
@@ -449,7 +462,29 @@ impl AccountManager {
 
   pub fn list(&self) -> Result<Vec<GoogleAccount>, String> {
     let _g = self.lock.lock().unwrap_or_else(|p| p.into_inner());
-    Ok(self.load()?.accounts)
+    Ok(visible(self.load()?.accounts))
+  }
+
+  /// Take an account whose session has ended off the list. Nothing is changed
+  /// at Google or in the browser profile.
+  pub fn hide(&self, account_id: &str) -> Result<GoogleAccount, String> {
+    let _g = self.lock.lock().unwrap_or_else(|p| p.into_inner());
+    let mut data = self.load()?;
+    let account = data
+      .accounts
+      .iter_mut()
+      .find(|a| a.id == account_id)
+      .ok_or("ACCOUNT_NOT_FOUND")?;
+    if !matches!(
+      account.status,
+      AccountStatus::LoggedOut | AccountStatus::NeedsVerification
+    ) {
+      return Err("ACCOUNT_STILL_SIGNED_IN".to_string());
+    }
+    account.hidden = true;
+    let hidden = account.clone();
+    self.save(&data)?;
+    Ok(hidden)
   }
 
   /// How many accounts each profile currently holds, for slot allocation.
@@ -477,7 +512,7 @@ impl AccountManager {
       .into_iter()
       .partition(|a| a.profile_id == profile_id);
     let reconciled = reconcile_profile_accounts(profile_id, &mine, fresh, now);
-    let updated = reconciled.clone();
+    let updated = visible(reconciled.clone());
     data.accounts = others;
     data.accounts.extend(reconciled);
     self.save(&data)?;
@@ -541,7 +576,7 @@ impl AccountManager {
       };
     }
     self.save(&data)?;
-    Ok(data.accounts)
+    Ok(visible(data.accounts))
   }
 
   /// Record that Google no longer accepts this account's session.
@@ -680,6 +715,7 @@ mod tests {
       antigravity_since: Some(7),
       antigravity_checked_at: None,
       appeal_sent_at: None,
+      hidden: false,
     }
   }
 
@@ -814,5 +850,25 @@ mod tests {
     assert_eq!(out[0].plan.as_deref(), Some("Pro"), "last known plan kept");
     let out = reconcile_profile_accounts("p1", &out, &[entry("x@gmail.com", 0, true)], 2);
     assert_eq!(out[0].status, AccountStatus::Active, "logged in again");
+  }
+
+  #[test]
+  fn a_removed_account_stays_away_until_it_is_signed_in_again() {
+    let mut removed = acct("x@gmail.com", "p1", 0);
+    removed.hidden = true;
+    let sync = |existing: &[GoogleAccount], valid: bool, plan: Option<&str>| {
+      let mut fresh = entry("x@gmail.com", 0, valid);
+      fresh.plan = plan.map(str::to_string);
+      reconcile_profile_accounts("p1", existing, &[fresh], 1)
+    };
+    let out = sync(&[removed], false, None);
+    assert!(visible(out.clone()).is_empty(), "session still ended");
+    let out = sync(&out, true, None);
+    assert!(visible(out.clone()).is_empty(), "session not confirmed");
+    let out = reconcile_profile_accounts("p1", &out, &[], 2);
+    assert!(visible(out.clone()).is_empty(), "gone from Google");
+    let out = visible(sync(&out, true, Some("Free")));
+    assert_eq!(out.len(), 1, "signed in again");
+    assert_eq!(out[0].tags, vec!["klien-a".to_string()], "with its tags");
   }
 }

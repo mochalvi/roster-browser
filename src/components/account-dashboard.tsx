@@ -17,10 +17,13 @@ import {
   LuHeartPulse,
   LuRefreshCw,
   LuSearch,
+  LuShieldAlert,
   LuShieldCheck,
+  LuTrash2,
   LuTriangleAlert,
   LuUpload,
 } from "react-icons/lu";
+import { AgyImportDialog } from "@/components/agy-import-dialog";
 import { LoadingButton } from "@/components/loading-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,17 +47,27 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import {
   type AccountFilters,
+  AGY_ONLY,
   ALL,
   APPEALABLE,
+  accountContext,
   accountsToCheck,
   canAppeal,
+  DUPLICATES,
+  isDuplicate,
+  LIMITED,
   NO_FILTERS,
   needsAttention,
+  needsVerification,
   planIsStale,
   planOptions,
   type SortKey,
   searchTerms,
+  sessionGroup,
+  sessionOf,
+  sessionsWithoutAccount,
   UNKNOWN_PLAN,
+  VERIFY,
   visibleAccounts,
 } from "@/lib/account-view";
 import {
@@ -75,6 +88,17 @@ import {
   submitAntigravityAppeals,
   syncAllAccountsLive,
 } from "@/lib/accounts";
+import {
+  type AgyClientStatus,
+  type AgySession,
+  type AgyState,
+  agyErrorText,
+  checkAgySession,
+  getAgyClientStatus,
+  listAgySessions,
+  openAgyVerification,
+  removeGoogleAccount,
+} from "@/lib/agy";
 import { translateBackendError } from "@/lib/backend-errors";
 import { showSuccessToast, showToast } from "@/lib/toast-utils";
 import { cn } from "@/lib/utils";
@@ -106,6 +130,23 @@ const ANTIGRAVITY: Record<AntigravityStatus, string> = {
   Banned: "Antigravity banned",
   AppealSent: "Appeal sent",
   AppealStale: "Appeal stale",
+};
+
+const AGY_FILTERS: Record<string, string> = {
+  has: "agy.filter.has",
+  none: "agy.filter.none",
+  untested: "agy.filter.untested",
+  ended: "agy.filter.ended",
+  [AGY_ONLY]: "agy.filter.only",
+};
+
+const AGY_STATES: Record<AgyState, string> = {
+  Unknown: "agy.state.unknown",
+  Ok: "agy.state.ok",
+  Verify: "agy.state.verify",
+  Banned: "agy.state.banned",
+  Limited: "agy.state.limited",
+  Login: "agy.state.login",
 };
 
 /** What each button does, for the help dialog, in the order they appear. */
@@ -210,6 +251,17 @@ export function AccountDashboard() {
   const [sortKey, setSortKey] = useState<SortKey>("profile");
   const { t } = useTranslation();
 
+  // Imported agy sessions, and what testing one can still find out.
+  const [sessions, setSessions] = useState<AgySession[]>([]);
+  const [agyClient, setAgyClient] = useState<AgyClientStatus | null>(null);
+  const [agyImportOpen, setAgyImportOpen] = useState(false);
+  const [testing, setTesting] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<GoogleAccount | null>(null);
+  const context = useMemo(
+    () => accountContext(accounts, sessions),
+    [accounts, sessions],
+  );
+
   const setFilter = (key: keyof AccountFilters) => (value: string) =>
     setFilters((f) => ({ ...f, [key]: value }));
 
@@ -222,6 +274,10 @@ export function AccountDashboard() {
         ),
       )
       .catch(() => {});
+    getAgyClientStatus()
+      .then(setAgyClient)
+      .catch(() => {});
+    void loadSessions();
     try {
       setAccounts(await listGoogleAccounts());
     } catch (e) {
@@ -229,6 +285,61 @@ export function AccountDashboard() {
     } finally {
       setLoading(false);
     }
+  }
+
+  async function loadSessions() {
+    try {
+      setSessions(await listAgySessions());
+    } catch (e) {
+      showToast({ type: "error", title: translateBackendError(t, e) });
+    }
+  }
+
+  /** Test one session again, or open Google's verification for it. */
+  async function testAgy(account: GoogleAccount, verify: boolean) {
+    setTesting(account.id);
+    try {
+      const state = await (verify ? openAgyVerification : checkAgySession)(
+        account.id,
+      );
+      if (verify && state === "Verify") {
+        showSuccessToast(t("agy.verify.opened"), {
+          description: t("agy.verify.openedHint", { email: account.email }),
+        });
+      } else if (state === "Ok") {
+        showSuccessToast(t("agy.verify.ok", { email: account.email }));
+      } else {
+        showToast({
+          type: "error",
+          title:
+            state === "Verify" ? t("agy.verify.notDone") : t(AGY_STATES[state]),
+          description: account.email,
+        });
+      }
+    } catch (e) {
+      showToast({
+        type: "error",
+        title: agyErrorText(t, e) ?? runError(String(e)),
+        description: account.email,
+      });
+    } finally {
+      setTesting(null);
+      void loadSessions();
+    }
+  }
+
+  async function removeAccount(account: GoogleAccount) {
+    setRemoving(null);
+    try {
+      setAccounts(await removeGoogleAccount(account.id));
+      showSuccessToast(t("agy.remove.done", { email: account.email }));
+    } catch (e) {
+      showToast({
+        type: "error",
+        title: agyErrorText(t, e) ?? translateBackendError(t, e),
+      });
+    }
+    void loadSessions();
   }
 
   async function sync() {
@@ -309,11 +420,14 @@ export function AccountDashboard() {
   }
 
   function failures(run: AntigravityRun): string | undefined {
-    const failed = run.items.filter((i) => i.error);
+    const failed = run.items.flatMap((i) => {
+      const reason = i.error
+        ? runError(i.error)
+        : i.agy_error && (agyErrorText(t, i.agy_error) ?? i.agy_error);
+      return reason ? [{ email: i.email, reason }] : [];
+    });
     if (failed.length === 0) return undefined;
-    const shown = failed
-      .slice(0, 3)
-      .map((i) => `${i.email}: ${runError(i.error ?? "")}`);
+    const shown = failed.slice(0, 3).map((i) => `${i.email}: ${i.reason}`);
     return [
       ...shown,
       ...(failed.length > 3 ? [`and ${failed.length - 3} more`] : []),
@@ -331,12 +445,18 @@ export function AccountDashboard() {
         staleDays,
       );
       setAccounts(run.accounts);
+      const tested = await listAgySessions();
+      setSessions(tested);
+      const now = accountContext(run.accounts, tested);
       const read = run.items.filter((i) => !i.error).length;
       const ids = new Set(run.items.map((i) => i.account_id));
       const banned = run.accounts.filter(
         (a) => ids.has(a.id) && a.antigravity === "Banned",
       ).length;
-      const title = `${run.cancelled ? "Stopped. " : ""}Checked ${read} of ${targets.length} accounts · ${banned} banned`;
+      const verify = run.accounts.filter(
+        (a) => ids.has(a.id) && needsVerification(a, now),
+      ).length;
+      const title = `${run.cancelled ? "Stopped. " : ""}Checked ${read} of ${targets.length} accounts · ${banned} banned · ${t("agy.summary.verify", { n: verify })}`;
       const description = failures(run);
       if (description) {
         showToast({ type: "error", title, description });
@@ -447,13 +567,18 @@ export function AccountDashboard() {
   const filtered = useMemo(
     () =>
       visibleAccounts(
-        problemsOnly ? accounts.filter(needsAttention) : accounts,
+        problemsOnly
+          ? accounts.filter(
+              (a) => needsAttention(a) || needsVerification(a, context),
+            )
+          : accounts,
         profileNames,
         query,
         filters,
         sortKey,
+        context,
       ),
-    [accounts, profileNames, query, filters, sortKey, problemsOnly],
+    [accounts, profileNames, query, filters, sortKey, problemsOnly, context],
   );
 
   // Profiles that hold accounts, in the same name order the list uses.
@@ -482,7 +607,16 @@ export function AccountDashboard() {
     }
   }
 
-  const problemCount = accounts.filter(needsAttention).length;
+  const problemCount = accounts.filter(
+    (a) => needsAttention(a) || needsVerification(a, context),
+  ).length;
+  const verifyCount = accounts.filter((a) =>
+    needsVerification(a, context),
+  ).length;
+  const orphans = sessionsWithoutAccount(accounts, sessions);
+  const uniqueCount = new Set(accounts.map((a) => a.email.toLowerCase())).size;
+  const toggleFilter = (key: keyof AccountFilters, value: string) =>
+    setFilters((f) => ({ ...f, [key]: f[key] === value ? ALL : value }));
   const agCount = (st: AntigravityStatus) =>
     accounts.filter((a) => a.antigravity === st).length;
   const appealable = filtered.filter(canAppeal);
@@ -499,6 +633,31 @@ export function AccountDashboard() {
           {problemCount > 0 ? ` · ${problemCount} need attention` : ""}
           {filtering ? ` · showing ${filtered.length}` : ""}
         </p>
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <span className="text-muted-foreground">
+            {t("agy.summary.unique", { n: uniqueCount })}
+          </span>
+          {(
+            [
+              ["duplicates", DUPLICATES, "duplicates", context.duplicates.size],
+              ["antigravity", VERIFY, "verify", verifyCount],
+              ["agy", "has", "sessions", sessions.length - orphans.length],
+              ["agy", AGY_ONLY, "orphans", orphans.length],
+            ] as const
+          ).map(([key, value, label, n]) => (
+            <Button
+              key={label}
+              size="sm"
+              variant={filters[key] === value ? "default" : "outline"}
+              className="h-6 px-2 text-xs"
+              aria-pressed={filters[key] === value}
+              disabled={n === 0 && filters[key] !== value}
+              onClick={() => toggleFilter(key, value)}
+            >
+              {t(`agy.summary.${label}`, { n })}
+            </Button>
+          ))}
+        </div>
         {(agCount("Banned") > 0 ||
           agCount("AppealSent") > 0 ||
           agCount("AppealStale") > 0) && (
@@ -563,6 +722,10 @@ export function AccountDashboard() {
         <Button variant="outline" onClick={() => void startImport()}>
           <LuDownload className="size-4" />
           Import
+        </Button>
+        <Button variant="outline" onClick={() => setAgyImportOpen(true)}>
+          <LuDownload className="size-4" />
+          {t("agy.import.title")}
         </Button>
         <Button
           variant="outline"
@@ -691,6 +854,12 @@ export function AccountDashboard() {
             <SelectItem value={APPEALABLE} className="text-xs">
               Can be appealed
             </SelectItem>
+            <SelectItem value={VERIFY} className="text-xs">
+              {t("agy.state.verify")}
+            </SelectItem>
+            <SelectItem value={LIMITED} className="text-xs">
+              {t("agy.state.limited")}
+            </SelectItem>
             {(Object.keys(ANTIGRAVITY) as AntigravityStatus[]).map((s) => (
               <SelectItem key={s} value={s} className="text-xs">
                 {ANTIGRAVITY[s]}
@@ -713,6 +882,25 @@ export function AccountDashboard() {
             {Object.entries(SESSIONS).map(([value, label]) => (
               <SelectItem key={value} value={value} className="text-xs">
                 {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={filters.agy} onValueChange={setFilter("agy")}>
+          <SelectTrigger
+            size="sm"
+            className="h-8 w-44 text-xs"
+            aria-label={t("agy.filter.label")}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL} className="text-xs">
+              {t("agy.filter.all")}
+            </SelectItem>
+            {Object.entries(AGY_FILTERS).map(([value, label]) => (
+              <SelectItem key={value} value={value} className="text-xs">
+                {t(label)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -754,6 +942,18 @@ export function AccountDashboard() {
           <p className="py-8 text-center text-sm text-muted-foreground">
             Loading…
           </p>
+        ) : filters.agy === AGY_ONLY ? (
+          orphans.map((s) => (
+            <div
+              key={s.email}
+              className="flex items-center gap-3 rounded-lg border border-dashed p-3 text-sm"
+            >
+              <span className="min-w-0 flex-1 truncate">{s.email}</span>
+              <span className="text-muted-foreground text-xs">
+                {t("agy.notInBrowser")}
+              </span>
+            </div>
+          ))
         ) : filtered.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted-foreground">
             {accounts.length === 0
@@ -763,6 +963,8 @@ export function AccountDashboard() {
         ) : (
           filtered.map((account) => {
             const status = STATUS[account.status];
+            const agy = sessionOf(account, context);
+            const verify = needsVerification(account, context);
             return (
               <div
                 key={account.id}
@@ -824,6 +1026,23 @@ export function AccountDashboard() {
                       {account.plan ?? "?"}
                       {planIsStale(account) && "?"}
                     </Badge>
+                    {agy && (
+                      <Badge
+                        variant="secondary"
+                        className="shrink-0 text-[10px]"
+                        title={t("agy.filter.has")}
+                      >
+                        agy
+                      </Badge>
+                    )}
+                    {isDuplicate(account, context) && (
+                      <Badge
+                        variant="outline"
+                        className="shrink-0 border-amber-500 text-[10px] text-amber-600"
+                      >
+                        {t("agy.duplicate")}
+                      </Badge>
+                    )}
                   </span>
                   <span className="truncate text-muted-foreground text-xs">
                     {account.email}
@@ -846,6 +1065,21 @@ export function AccountDashboard() {
                       ? ` · appealed ${agoDays(account.appeal_sent_at)}`
                       : ""}
                   </span>
+                  {agy && (
+                    <span
+                      className={cn(
+                        "truncate text-xs",
+                        verify
+                          ? "font-medium text-amber-600"
+                          : "text-muted-foreground",
+                      )}
+                    >
+                      agy: {t(AGY_STATES[agy.state])}
+                      {agy.checked_at
+                        ? ` · checked ${relativeTime(agy.checked_at)}`
+                        : ""}
+                    </span>
+                  )}
                   {account.tags.length > 0 && (
                     <div className="mt-1 flex flex-wrap gap-1">
                       {account.tags.map((tag) => (
@@ -916,6 +1150,44 @@ export function AccountDashboard() {
                       Page
                     </LoadingButton>
                   )}
+                  {verify && (
+                    <>
+                      <LoadingButton
+                        size="sm"
+                        className="h-8"
+                        isLoading={testing === account.id}
+                        disabled={testing !== null || agRun !== null}
+                        onClick={() => void testAgy(account, true)}
+                        title={t("agy.verify.hint")}
+                      >
+                        <LuShieldAlert className="size-4" />
+                        {t("agy.verify.button")}
+                      </LoadingButton>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8"
+                        disabled={testing !== null || agRun !== null}
+                        onClick={() => void testAgy(account, false)}
+                      >
+                        {t("agy.verify.recheck")}
+                      </Button>
+                    </>
+                  )}
+                  {sessionGroup(account.status) === "needsLogin" && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-8"
+                      onClick={() => setRemoving(account)}
+                      aria-label={t("agy.remove.label", {
+                        email: account.email,
+                      })}
+                      title={t("agy.remove.title")}
+                    >
+                      <LuTrash2 className="size-4" />
+                    </Button>
+                  )}
                   <LoadingButton
                     size="sm"
                     className="h-8"
@@ -942,7 +1214,24 @@ export function AccountDashboard() {
             </DialogDescription>
           </DialogHeader>
           <ul className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto text-sm">
-            {HELP.map(({ icon: Icon, name, text }) => (
+            {[
+              ...HELP,
+              {
+                icon: LuDownload,
+                name: t("agy.import.title"),
+                text: t("agy.import.description"),
+              },
+              {
+                icon: LuShieldAlert,
+                name: t("agy.verify.button"),
+                text: t("agy.verify.hint"),
+              },
+              {
+                icon: LuTrash2,
+                name: t("agy.remove.title"),
+                text: t("agy.remove.help"),
+              },
+            ].map(({ icon: Icon, name, text }) => (
               <li key={name} className="flex gap-3">
                 <Icon className="mt-0.5 size-4 shrink-0" />
                 <div className="flex flex-col gap-0.5">
@@ -961,7 +1250,7 @@ export function AccountDashboard() {
             <DialogTitle>Check Antigravity</DialogTitle>
             <DialogDescription>
               Reads each account's status from Google's appeal page, one account
-              at a time. Nothing is submitted.
+              at a time. No appeal is submitted.
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3 text-sm">
@@ -1005,6 +1294,13 @@ export function AccountDashboard() {
               {checkTargets} account{checkTargets === 1 ? "" : "s"} · about{" "}
               {Math.max(1, Math.ceil((checkTargets * 3) / 60))} min
             </p>
+            {sessions.length > 0 && (
+              <p className="text-muted-foreground text-xs">
+                {agyClient && !agyClient.bundled && !agyClient.custom
+                  ? t("agy.errors.clientMissing")
+                  : t("agy.checkNote")}
+              </p>
+            )}
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setCheckOpen(false)}>
@@ -1016,6 +1312,37 @@ export function AccountDashboard() {
             >
               <LuShieldCheck className="size-4" />
               Check {checkTargets}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <AgyImportDialog
+        open={agyImportOpen}
+        onOpenChange={setAgyImportOpen}
+        onImported={(result) => setSessions(result.sessions)}
+      />
+
+      <Dialog
+        open={removing !== null}
+        onOpenChange={(o) => !o && setRemoving(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("agy.remove.title")}</DialogTitle>
+            <DialogDescription>
+              {t("agy.remove.description", { email: removing?.email ?? "" })}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setRemoving(null)}>
+              {t("common.buttons.cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => removing && void removeAccount(removing)}
+            >
+              {t("agy.remove.confirm")}
             </Button>
           </DialogFooter>
         </DialogContent>

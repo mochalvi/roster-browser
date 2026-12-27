@@ -5265,5 +5265,96 @@
     "description": "오류로 인해 Donut의 이 부분이 중지되었습니다. 계속하려면 다시 불러오세요. 오류는 로그에 기록되어 있습니다.",
     "reload": "다시 불러오기",
     "copyDetails": "세부 정보 복사"
+  },
+  "agy": {
+    "duplicate": "중복",
+    "notInBrowser": "로그인된 프로필 없음",
+    "checkNote": "차단되지 않았고 agy 세션이 있는 계정은 Google이 인증을 요구하는지 확인하기 위해 해당 세션으로도 테스트합니다. 할당량을 조금 사용합니다.",
+    "summary": {
+      "unique": "고유: {{n}}",
+      "duplicates": "중복: {{n}}",
+      "verify": "인증 필요: {{n}}",
+      "sessions": "agy 세션 있음: {{n}}",
+      "orphans": "계정 없는 세션: {{n}}"
+    },
+    "filter": {
+      "label": "agy 세션으로 필터링",
+      "all": "모든 agy",
+      "has": "agy 세션 있음",
+      "none": "agy 세션 없음",
+      "untested": "테스트하지 않은 세션",
+      "ended": "종료된 세션",
+      "only": "계정 없는 세션"
+    },
+    "state": {
+      "unknown": "테스트 안 함",
+      "ok": "OK",
+      "verify": "인증 필요",
+      "banned": "Google에서 차단함",
+      "limited": "할당량 소진",
+      "login": "세션 종료됨, 새로 가져오세요"
+    },
+    "verify": {
+      "button": "인증하기",
+      "recheck": "다시 확인",
+      "hint": "이 계정의 프로필에서 이 계정으로 Google 인증 페이지를 엽니다. 단계를 직접 완료한 뒤 \"다시 확인\"을 클릭하세요.",
+      "opened": "인증 페이지를 열었습니다",
+      "openedHint": "{{email}} 계정으로 Google 단계를 완료한 뒤 \"다시 확인\"을 클릭하세요.",
+      "ok": "{{email}} 정상, 인증이 필요 없습니다",
+      "notDone": "아직 완료되지 않았습니다. 다시 시도하세요"
+    },
+    "remove": {
+      "title": "목록에서 제거",
+      "label": "{{email}} 목록에서 제거",
+      "description": "{{email}} 계정과 가져온 agy 세션을 이 목록에서 제거합니다. Google에서는 아무것도 바뀌지 않습니다. 다시 로그인하고 Sync를 실행하면 계정이 돌아옵니다.",
+      "confirm": "제거",
+      "done": "{{email}} 계정을 목록에서 제거했습니다",
+      "help": "로그인이 필요한 계정을 목록에서 뺍니다. 다시 로그인하고 Sync를 실행하면 돌아옵니다."
+    },
+    "client": {
+      "title": "사용자 지정 agy 클라이언트",
+      "description": "내장 Antigravity 클라이언트가 작동하지 않을 때만 필요합니다. 이 컴퓨터에 암호화되어 저장됩니다.",
+      "custom": "사용자 지정 클라이언트 사용 중",
+      "bundled": "내장 클라이언트 사용 중"
+    },
+    "errors": {
+      "noSessions": "이 파일에 agy 세션이 없습니다",
+      "database": "데이터베이스 파일입니다. JSON 내보내기를 사용하세요.",
+      "unreadable": "파일을 읽을 수 없습니다",
+      "clientMissing": "agy 클라이언트가 설치되지 않았습니다. 설정의 고급에서 사용자 지정 클라이언트를 추가하세요.",
+      "clientRejected": "Google이 agy 클라이언트를 거부했습니다. 설정의 고급에서 사용자 지정 클라이언트를 확인하세요.",
+      "clientInvalid": "올바른 클라이언트 ID와 시크릿을 입력하세요",
+      "network": "Google에 연결할 수 없습니다. 이전 상태를 유지합니다.",
+      "wrongOwner": "다른 계정의 세션이라 제거했습니다. 다시 가져오세요.",
+      "notAgy": "Antigravity 세션이 아니라서 제거했습니다",
+      "banned": "차단된 계정입니다. 인증으로 해결되지 않으니 이의 신청을 제출하세요.",
+      "noSession": "이 계정에는 agy 세션이 없습니다. 먼저 가져오세요.",
+      "noLink": "Google이 인증 링크를 보내지 않았습니다. Antigravity 앱에서 이 계정으로 로그인하세요.",
+      "stillSignedIn": "아직 로그인된 계정입니다. 사실과 다르면 Sync를 실행하세요.",
+      "failed": "확인할 수 없습니다(HTTP {{status}}). 이전 상태를 유지합니다."
+    },
+    "import": {
+      "title": "agy 세션 가져오기",
+      "description": "다른 도구의 내보내기에서 Antigravity(agy) 세션을 읽어 Google이 인증을 요구하는 계정을 찾습니다. 이메일, refresh token, 프로젝트 ID만 암호화하여 저장합니다.",
+      "template": "일반 템플릿",
+      "downloadTemplate": "템플릿 다운로드",
+      "paste": "또는 refresh token을 한 줄에 하나씩 붙여넣기",
+      "warning": "이 파일로 계정에 접근할 수 있습니다. 가져온 뒤 삭제하세요.",
+      "chooseFile": "파일 선택",
+      "read": "읽기",
+      "found": "찾은 agy 세션: {{n}}",
+      "done": "추가됨: {{added}} · 업데이트됨: {{updated}}",
+      "unknownOwner": "유효하지 않은 토큰, 소유자 알 수 없음: {{n}}",
+      "notAgy": "agy 세션이 아니어서 건너뜀: {{n}}",
+      "unread": "읽을 수 없음, 다시 시도하세요: {{n}}",
+      "deleteFile": "이제 가져온 파일을 삭제하세요."
+    },
+    "guide": {
+      "omniroute": "1. OmniRoute 대시보드를 열고 사이드바의 Configuration에서 \"Storage\"를 클릭합니다.\n2. Storage 카드에서 \"Export JSON\"을 클릭합니다.\n3. 여기에서 omniroute-legacy-backup-….json 파일을 선택합니다.\n\"Export Database\"는 사용하지 마세요. 그 파일은 읽을 수 없습니다.",
+      "ninerouter": "1. 9router 대시보드를 열고 사이드바 맨 아래의 \"Settings\"를 클릭합니다.\n2. 맨 위 카드(Local Mode)에서 \"Download Backup\"을 클릭하고 대시보드 비밀번호를 입력합니다.\n3. 여기에서 9router-backup-….json 파일을 선택합니다.",
+      "sub2api": "1. 관리자로 로그인하고 사이드바에서 \"Accounts\"를 클릭합니다.\n2. \"More Actions\", \"Export\"를 차례로 클릭합니다. 선택한 계정이 없으면 현재 필터의 모든 계정을 내보냅니다.\n3. \"Include proxies linked to the exported accounts\"를 끄고 \"Confirm Export\"를 클릭합니다.\n4. 여기에서 sub2api-account-….json 파일을 선택합니다.",
+      "manager": "1. 상단 메뉴에서 \"Accounts\"를 클릭합니다.\n2. \"Export\"를 클릭합니다. 일부 계정만 내보내려면 먼저 선택합니다.\n3. 여기에서 antigravity_accounts_….json 파일을 선택합니다.",
+      "template": "1. 템플릿을 다운로드하고 각 계정의 refresh_token을 입력합니다. 이메일은 비워 둘 수 있습니다.\n2. 여기에서 작성한 파일을 선택하거나 아래에 refresh token을 붙여넣습니다."
+    }
   }
 }

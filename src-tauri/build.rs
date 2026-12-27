@@ -58,6 +58,18 @@ fn main() {
   .expect("write the legacy vault password for include_str!");
   println!("cargo:rerun-if-env-changed=DONUT_BROWSER_VAULT_PASSWORD");
 
+  // The Antigravity OAuth client, written by the release workflow from a
+  // repository secret. Without the file the app is built without a client.
+  let agy_clients = std::path::Path::new("../agy-clients.json");
+  if agy_clients.exists() {
+    println!("cargo:rerun-if-changed=../agy-clients.json");
+  }
+  std::fs::write(
+    std::path::Path::new(&out_dir).join("agy_clients.json"),
+    std::fs::read_to_string(agy_clients).unwrap_or_default(),
+  )
+  .expect("write the Antigravity client for include_str!");
+
   // Tell Cargo to rebuild if the proxy binary source changes
   println!("cargo:rerun-if-changed=src/bin/proxy_server.rs");
   println!("cargo:rerun-if-changed=src/proxy_server.rs");

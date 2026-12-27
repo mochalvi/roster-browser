@@ -1,14 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  AGY_ONLY,
   APPEALABLE,
+  accountContext,
   accountsToCheck,
   canAppeal,
+  DUPLICATES,
+  LIMITED,
   NO_FILTERS,
   needsAttention,
+  needsVerification,
   planIsStale,
   planOptions,
   searchTerms,
+  sessionsWithoutAccount,
+  VERIFY,
   visibleAccounts,
 } from "./account-view.ts";
 
@@ -256,4 +263,58 @@ test("logged-out accounts show under Needs login and Problems only", () => {
     emails(visibleAccounts(problems, names, "", needsLogin, "profile")),
     ["out@gmail.com", "verify@gmail.com"],
   );
+});
+
+test("agy filters match sessions by email, whatever its case", () => {
+  const session = (email, state) => ({ email, state, checked_at: null });
+  const sessions = [
+    session("amy@gmail.com", "Verify"),
+    session("bob@gmail.com", "Limited"),
+    session("cat@gmail.com", "Login"),
+    session("gone@gmail.com", "Unknown"),
+  ];
+  const rows = [
+    acct("Amy@gmail.com", "p", 0),
+    acct("bob@gmail.com", "p", 1),
+    acct("cat@gmail.com", "p", 2),
+    acct("dan@gmail.com", "p", 3),
+  ];
+  const context = accountContext(rows, sessions);
+  const show = (over) =>
+    emails(
+      visibleAccounts(
+        rows,
+        {},
+        "",
+        { ...NO_FILTERS, ...over },
+        "profile",
+        context,
+      ),
+    );
+  assert.deepEqual(show({ agy: "has" }).length, 3);
+  assert.deepEqual(show({ agy: "none" }), ["dan@gmail.com"]);
+  assert.deepEqual(show({ agy: "ended" }), ["cat@gmail.com"]);
+  assert.deepEqual(show({ agy: AGY_ONLY }), []);
+  assert.deepEqual(show({ antigravity: VERIFY }), ["Amy@gmail.com"]);
+  assert.deepEqual(show({ antigravity: LIMITED }), ["bob@gmail.com"]);
+  assert.deepEqual(emails(sessionsWithoutAccount(rows, sessions)), [
+    "gone@gmail.com",
+  ]);
+  const banned = { ...rows[0], antigravity: "Banned" };
+  assert.equal(needsVerification(rows[0], context), true);
+  assert.equal(needsVerification(banned, context), false, "the ban is first");
+});
+
+test("duplicates are found without any agy session", () => {
+  const rows = [
+    acct("amy@gmail.com", "p1", 0),
+    acct("AMY@gmail.com", "p2", 0),
+    acct("bob@gmail.com", "p1", 1),
+  ];
+  const f = { ...NO_FILTERS, duplicates: DUPLICATES };
+  assert.equal(accountContext(rows, []).duplicates.size, 1);
+  assert.deepEqual(emails(visibleAccounts(rows, {}, "", f, "profile")), [
+    "amy@gmail.com",
+    "AMY@gmail.com",
+  ]);
 });

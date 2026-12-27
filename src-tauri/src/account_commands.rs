@@ -299,18 +299,137 @@ pub async fn open_antigravity_appeal(
 ) -> Result<(), String> {
   let account = find_account(&account_id)?;
   let url = crate::antigravity::appeal_page_url(account.authuser_index);
-  let profile = account_profile(&account)?;
+  open_in_front(app_handle, &account, url).await
+}
+
+/// Open `url` in the account's profile as the tab in front.
+async fn open_in_front(
+  app_handle: tauri::AppHandle,
+  account: &GoogleAccount,
+  url: String,
+) -> Result<(), String> {
+  let profile = account_profile(account)?;
   let running = BrowserRunner::instance()
     .check_browser_status(app_handle.clone(), &profile)
     .await
     .map_err(|e| e.to_string())?;
   if !running {
     crate::browser_runner::launch_browser_profile(app_handle.clone(), profile, None, None).await?;
-    // Tabs restored from the last session come up first, so the appeal page
-    // opens after them and ends up in front.
+    // Tabs restored from the last session come up first, so the page opens
+    // after them and ends up in front.
     tokio::time::sleep(Duration::from_millis(1500)).await;
   }
-  launch_account_profile(app_handle, &account, url).await
+  launch_account_profile(app_handle, account, url).await
+}
+
+/// Take a logged-out account off the list, with its agy session unless another
+/// profile still lists the same account. Nothing is revoked at Google.
+#[tauri::command]
+pub async fn remove_google_account(account_id: String) -> Result<Vec<GoogleAccount>, String> {
+  let removed = AccountManager::instance().hide(&account_id)?;
+  let accounts = AccountManager::instance().list()?;
+  if !accounts
+    .iter()
+    .any(|a| a.email.eq_ignore_ascii_case(&removed.email))
+  {
+    crate::agy::remove(&removed.email)?;
+  }
+  Ok(accounts)
+}
+
+#[tauri::command]
+pub async fn list_agy_sessions() -> Result<Vec<crate::agy::AgySessionInfo>, String> {
+  crate::agy::list_info()
+}
+
+/// The sessions in a chosen file, or in pasted text when there is no file.
+fn agy_source(
+  path: Option<String>,
+  text: Option<String>,
+) -> Result<Vec<crate::agy::FileSession>, String> {
+  let text = match path {
+    Some(path) => crate::agy::read_file(&path)?,
+    None => text.unwrap_or_default(),
+  };
+  crate::agy::parse_sessions(&text)
+}
+
+/// How many agy sessions a file holds, before anything is stored.
+#[tauri::command]
+pub async fn preview_agy_import(
+  path: Option<String>,
+  text: Option<String>,
+) -> Result<usize, String> {
+  Ok(agy_source(path, text)?.len())
+}
+
+#[tauri::command]
+pub async fn import_agy_sessions(
+  path: Option<String>,
+  text: Option<String>,
+) -> Result<crate::agy::AgyImport, String> {
+  crate::agy::import(agy_source(path, text)?).await
+}
+
+/// Test one account's agy session now. The appeal page is asked first: it
+/// confirms the account is still at its position in the profile, and a banned
+/// account's session is not used.
+async fn test_agy(account: &GoogleAccount) -> Result<crate::agy::Verdict, String> {
+  if crate::agy::clients().is_empty() {
+    return Err("AGY_CLIENT_MISSING".to_string());
+  }
+  let mut client = antigravity_client(&account.profile_id).await?;
+  let session = client.open(account.authuser_index, &account.email).await;
+  note_needs_login(account, session.as_ref().err());
+  let eligibility = client
+    .eligibility(&session?, account.authuser_index)
+    .await?;
+  if eligibility == crate::antigravity::Eligibility::Restricted {
+    return Err("AGY_ACCOUNT_BANNED".to_string());
+  }
+  crate::agy::check(&account.email, crate::proxy_manager::now_secs())
+    .await?
+    .ok_or_else(|| "AGY_NO_SESSION".to_string())
+}
+
+#[tauri::command]
+pub async fn check_agy_session(account_id: String) -> Result<crate::agy::AgyState, String> {
+  let _guard = RunGuard::acquire()?;
+  Ok(test_agy(&find_account(&account_id)?).await?.state)
+}
+
+/// Open Google's verification for one account, in its own profile and as that
+/// account. The link is always a new one, since how long one lasts is unknown.
+/// The steps on that page are the account owner's to do. Returns the state just
+/// read: anything but `Verify` means there was nothing to open.
+#[tauri::command]
+pub async fn open_agy_verification(
+  app_handle: tauri::AppHandle,
+  account_id: String,
+) -> Result<crate::agy::AgyState, String> {
+  let _guard = RunGuard::acquire()?;
+  let account = find_account(&account_id)?;
+  let verdict = test_agy(&account).await?;
+  if verdict.state == crate::agy::AgyState::Verify {
+    let link = verdict.link.ok_or("AGY_NO_LINK")?;
+    let url = crate::agy::link_for_account(&link, account.authuser_index);
+    open_in_front(app_handle, &account, url).await?;
+  }
+  Ok(verdict.state)
+}
+
+#[tauri::command]
+pub async fn get_agy_client_status() -> Result<crate::agy::AgyClientStatus, String> {
+  Ok(crate::agy::client_status())
+}
+
+#[tauri::command]
+pub async fn set_agy_custom_client(
+  client_id: String,
+  client_secret: String,
+) -> Result<crate::agy::AgyClientStatus, String> {
+  crate::agy::set_custom_client(&client_id, &client_secret)?;
+  Ok(crate::agy::client_status())
 }
 
 static ANTIGRAVITY_RUNNING: AtomicBool = AtomicBool::new(false);
@@ -330,6 +449,8 @@ pub struct AntigravityRunItem {
   pub error: Option<String>,
   /// For an appeal: "submitted", "approved", "not_banned" or "skipped".
   pub outcome: Option<String>,
+  /// For a check: why the account's agy session could not be tested.
+  pub agy_error: Option<String>,
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
@@ -422,6 +543,9 @@ pub async fn check_antigravity(
   let mut items = Vec::new();
   let mut client: Option<(String, Result<crate::antigravity::Client, String>)> = None;
   let mut cancelled = false;
+  // One session serves every profile its account is in, so it is tested once.
+  let mut agy_tested = std::collections::HashSet::new();
+  let has_agy_client = !crate::agy::clients().is_empty();
 
   for (i, account) in accounts.iter().enumerate() {
     if ANTIGRAVITY_CANCEL.load(Ordering::SeqCst) {
@@ -448,11 +572,24 @@ pub async fn check_antigravity(
       None => Err("PROFILE_NOT_FOUND".to_string()),
     };
     note_needs_login(account, result.as_ref().err());
+    // Only an account the appeal page just found not banned is tested.
+    let not_banned = result
+      .as_ref()
+      .is_ok_and(|a| a.antigravity == AntigravityStatus::Normal);
+    let agy_error =
+      if not_banned && has_agy_client && agy_tested.insert(account.email.to_lowercase()) {
+        crate::agy::check(&account.email, crate::proxy_manager::now_secs())
+          .await
+          .err()
+      } else {
+        None
+      };
     items.push(AntigravityRunItem {
       account_id: account.id.clone(),
       email: account.email.clone(),
       error: result.err(),
       outcome: None,
+      agy_error,
     });
     if i + 1 < total {
       tokio::time::sleep(ANTIGRAVITY_PACE).await;
@@ -537,6 +674,7 @@ pub async fn submit_antigravity_appeals(
         email: account.email.clone(),
         error: None,
         outcome: Some("skipped".to_string()),
+        agy_error: None,
       });
       continue;
     }
@@ -565,6 +703,7 @@ pub async fn submit_antigravity_appeals(
       email: account.email.clone(),
       error,
       outcome,
+      agy_error: None,
     });
     if i + 1 < total {
       tokio::time::sleep(ANTIGRAVITY_PACE).await;

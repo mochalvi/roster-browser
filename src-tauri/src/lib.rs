@@ -167,6 +167,7 @@ fn e2e_automation_profile_dir() -> Option<std::path::PathBuf> {
 
 mod account_commands;
 mod account_manager;
+mod agy;
 mod antigravity;
 mod roster_pack;
 mod api_client;
@@ -3764,6 +3765,14 @@ pub fn run_with_builder(
       account_commands::check_antigravity,
       account_commands::submit_antigravity_appeals,
       account_commands::cancel_antigravity_run,
+      account_commands::remove_google_account,
+      account_commands::list_agy_sessions,
+      account_commands::preview_agy_import,
+      account_commands::import_agy_sessions,
+      account_commands::check_agy_session,
+      account_commands::open_agy_verification,
+      account_commands::get_agy_client_status,
+      account_commands::set_agy_custom_client,
       account_commands::refresh_profile,
       account_commands::refresh_all_accounts,
       account_commands::sync_profile_live,

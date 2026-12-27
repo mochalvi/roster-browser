@@ -5265,5 +5265,96 @@
     "description": "Phần này của Donut đã dừng do lỗi. Tải lại để tiếp tục. Lỗi đã được ghi vào nhật ký.",
     "reload": "Tải lại",
     "copyDetails": "Sao chép chi tiết"
+  },
+  "agy": {
+    "duplicate": "Trùng lặp",
+    "notInBrowser": "Chưa đăng nhập trong hồ sơ nào",
+    "checkNote": "Tài khoản không bị chặn và có phiên agy cũng được kiểm tra bằng phiên đó, để biết Google có yêu cầu xác minh hay không. Việc này dùng một ít hạn mức.",
+    "summary": {
+      "unique": "Duy nhất: {{n}}",
+      "duplicates": "Trùng lặp: {{n}}",
+      "verify": "Cần xác minh: {{n}}",
+      "sessions": "Có phiên agy: {{n}}",
+      "orphans": "Phiên không có tài khoản: {{n}}"
+    },
+    "filter": {
+      "label": "Lọc theo phiên agy",
+      "all": "Tất cả agy",
+      "has": "Có phiên agy",
+      "none": "Không có phiên agy",
+      "untested": "Phiên chưa kiểm tra",
+      "ended": "Phiên đã kết thúc",
+      "only": "Phiên không có tài khoản"
+    },
+    "state": {
+      "unknown": "chưa kiểm tra",
+      "ok": "OK",
+      "verify": "Cần xác minh",
+      "banned": "Bị Google chặn",
+      "limited": "Hết hạn mức",
+      "login": "Phiên đã kết thúc, hãy nhập phiên mới"
+    },
+    "verify": {
+      "button": "Xác minh",
+      "recheck": "Kiểm tra lại",
+      "hint": "Mở trang xác minh của Google trong hồ sơ của tài khoản này, bằng chính tài khoản này. Bạn tự hoàn tất các bước rồi bấm \"Kiểm tra lại\".",
+      "opened": "Đã mở trang xác minh",
+      "openedHint": "Hoàn tất các bước của Google bằng {{email}}, rồi bấm \"Kiểm tra lại\".",
+      "ok": "{{email}} vẫn ổn, không cần xác minh",
+      "notDone": "Chưa hoàn tất, hãy thử lại"
+    },
+    "remove": {
+      "title": "Xóa khỏi danh sách",
+      "label": "Xóa {{email}} khỏi danh sách",
+      "description": "{{email}} được xóa khỏi danh sách này cùng phiên agy đã nhập. Không có gì thay đổi ở Google. Tài khoản sẽ trở lại khi bạn đăng nhập lại và chạy Sync.",
+      "confirm": "Xóa",
+      "done": "Đã xóa {{email}} khỏi danh sách",
+      "help": "Bỏ tài khoản cần đăng nhập khỏi danh sách. Tài khoản trở lại khi bạn đăng nhập lại và chạy Sync."
+    },
+    "client": {
+      "title": "Client agy tùy chỉnh",
+      "description": "Chỉ cần khi client Antigravity có sẵn ngừng hoạt động. Được lưu mã hóa trên máy này.",
+      "custom": "Đang dùng client tùy chỉnh",
+      "bundled": "Đang dùng client có sẵn"
+    },
+    "errors": {
+      "noSessions": "Không có phiên agy trong tệp này",
+      "database": "Đây là tệp cơ sở dữ liệu. Hãy dùng bản xuất JSON.",
+      "unreadable": "Không đọc được tệp",
+      "clientMissing": "Chưa cài client agy. Thêm client tùy chỉnh trong Cài đặt, Nâng cao.",
+      "clientRejected": "Google từ chối client agy. Kiểm tra client tùy chỉnh trong Cài đặt, Nâng cao.",
+      "clientInvalid": "Nhập client ID và secret hợp lệ",
+      "network": "Không kết nối được với Google. Trạng thái trước đó được giữ nguyên.",
+      "wrongOwner": "Phiên thuộc về tài khoản khác nên đã bị xóa. Hãy nhập lại.",
+      "notAgy": "Không phải phiên Antigravity nên đã bị xóa",
+      "banned": "Tài khoản này bị chặn. Xác minh không giúp được, hãy gửi khiếu nại.",
+      "noSession": "Tài khoản này không có phiên agy. Hãy nhập trước.",
+      "noLink": "Google không gửi liên kết xác minh. Hãy đăng nhập tài khoản này trong ứng dụng Antigravity.",
+      "stillSignedIn": "Tài khoản này vẫn đang đăng nhập. Chạy Sync nếu không đúng.",
+      "failed": "Không kiểm tra được (HTTP {{status}}). Trạng thái trước đó được giữ nguyên."
+    },
+    "import": {
+      "title": "Nhập phiên agy",
+      "description": "Đọc phiên Antigravity (agy) từ bản xuất của công cụ khác để tìm tài khoản Google yêu cầu xác minh. Chỉ lưu email, refresh token và ID dự án, có mã hóa.",
+      "template": "Mẫu chung",
+      "downloadTemplate": "Tải mẫu",
+      "paste": "Hoặc dán refresh token, mỗi dòng một token",
+      "warning": "Tệp này cho phép truy cập tài khoản của bạn. Hãy xóa sau khi nhập.",
+      "chooseFile": "Chọn tệp",
+      "read": "Đọc",
+      "found": "Số phiên agy tìm thấy: {{n}}",
+      "done": "Đã thêm: {{added}} · Đã cập nhật: {{updated}}",
+      "unknownOwner": "Token không còn hiệu lực, không rõ chủ sở hữu: {{n}}",
+      "notAgy": "Không phải phiên agy, đã bỏ qua: {{n}}",
+      "unread": "Không đọc được, hãy thử lại: {{n}}",
+      "deleteFile": "Bây giờ hãy xóa tệp đã nhập."
+    },
+    "guide": {
+      "omniroute": "1. Mở bảng điều khiển OmniRoute. Ở thanh bên, mục Configuration, bấm \"Storage\".\n2. Trên thẻ Storage, bấm \"Export JSON\".\n3. Chọn tệp omniroute-legacy-backup-….json tại đây.\nKhông dùng \"Export Database\": tệp đó không đọc được.",
+      "ninerouter": "1. Mở bảng điều khiển 9router. Ở cuối thanh bên, bấm \"Settings\".\n2. Trên thẻ trên cùng (Local Mode), bấm \"Download Backup\" và nhập mật khẩu bảng điều khiển.\n3. Chọn tệp 9router-backup-….json tại đây.",
+      "sub2api": "1. Đăng nhập bằng quyền quản trị. Ở thanh bên, bấm \"Accounts\".\n2. Bấm \"More Actions\", rồi \"Export\". Nếu không chọn tài khoản nào, mọi tài khoản theo bộ lọc hiện tại sẽ được xuất.\n3. Tắt \"Include proxies linked to the exported accounts\", rồi bấm \"Confirm Export\".\n4. Chọn tệp sub2api-account-….json tại đây.",
+      "manager": "1. Ở menu trên cùng, bấm \"Accounts\".\n2. Bấm \"Export\". Nếu chỉ xuất một số tài khoản, hãy chọn chúng trước.\n3. Chọn tệp antigravity_accounts_….json tại đây.",
+      "template": "1. Tải mẫu và điền refresh_token của từng tài khoản. Có thể để trống email.\n2. Chọn tệp đã điền tại đây, hoặc dán refresh token bên dưới."
+    }
   }
 }

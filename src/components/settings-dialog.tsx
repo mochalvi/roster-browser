@@ -37,6 +37,7 @@ import {
 import { DnsBlocklistDialog } from "@/components/dns-blocklist-dialog";
 import { LoadingButton } from "@/components/loading-button";
 import { LogViewer } from "@/components/log-viewer";
+import { AgyClientSettings } from "@/components/settings/agy-client-settings";
 import { AppProxySettings } from "@/components/settings/app-proxy-settings";
 import { EncryptionSettings } from "@/components/settings/encryption-settings";
 import {
@@ -207,6 +208,7 @@ const SECTIONS: Array<{
       "settings.keepDecryptedProfilesInRam",
       "settings.keepDecryptedProfilesInRamDescription",
       "logViewer.title",
+      "agy.client",
     ],
   },
 ];
@@ -1234,6 +1236,7 @@ export function SettingsDialog({
                       {t("settings.advanced.openLogDir")}
                     </Button>
                   </SettingRow>
+                  <AgyClientSettings />
                   <SettingBlock label={t("logViewer.title")}>
                     <LogViewer />
                   </SettingBlock>

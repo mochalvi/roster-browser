@@ -122,6 +122,7 @@ mod tests {
         antigravity_since: None,
         antigravity_checked_at: None,
         appeal_sent_at: None,
+        hidden: false,
       }],
       vec![ProfileBlob {
         profile_id: "p1".to_string(),

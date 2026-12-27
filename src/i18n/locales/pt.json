@@ -5321,5 +5321,96 @@
     "description": "Esta parte do Donut parou por causa de um erro. Recarregue para continuar. O erro está no log.",
     "reload": "Recarregar",
     "copyDetails": "Copiar detalhes"
+  },
+  "agy": {
+    "duplicate": "Duplicada",
+    "notInBrowser": "Sem login em nenhum perfil",
+    "checkNote": "Contas não bloqueadas com sessão agy também são testadas com essa sessão, para saber se o Google pede verificação. Isso usa um pouco da cota delas.",
+    "summary": {
+      "unique": "Únicas: {{n}}",
+      "duplicates": "Duplicadas: {{n}}",
+      "verify": "A verificar: {{n}}",
+      "sessions": "Com sessão agy: {{n}}",
+      "orphans": "Sessão sem conta: {{n}}"
+    },
+    "filter": {
+      "label": "Filtrar por sessão agy",
+      "all": "Todas as agy",
+      "has": "Com sessão agy",
+      "none": "Sem sessão agy",
+      "untested": "Sessão não testada",
+      "ended": "Sessão encerrada",
+      "only": "Sessão sem conta"
+    },
+    "state": {
+      "unknown": "não testada",
+      "ok": "OK",
+      "verify": "Precisa de verificação",
+      "banned": "Bloqueada pelo Google",
+      "limited": "Sem cota",
+      "login": "Sessão encerrada, importe uma nova"
+    },
+    "verify": {
+      "button": "Verificar",
+      "recheck": "Checar de novo",
+      "hint": "Abre a verificação do Google no perfil desta conta e com esta conta. Você conclui as etapas e depois clica em \"Checar de novo\".",
+      "opened": "Verificação aberta",
+      "openedHint": "Conclua as etapas do Google como {{email}} e depois clique em \"Checar de novo\".",
+      "ok": "{{email}} está OK, não precisa de verificação",
+      "notDone": "Ainda não terminou, tente de novo"
+    },
+    "remove": {
+      "title": "Remover da lista",
+      "label": "Remover {{email}} da lista",
+      "description": "{{email}} é removida desta lista, junto com a sessão agy importada. Nada muda no Google. A conta volta quando você fizer login de novo e executar o Sync.",
+      "confirm": "Remover",
+      "done": "{{email}} removida da lista",
+      "help": "Tira da lista uma conta que precisa de login. Ela volta quando você fizer login de novo e executar o Sync."
+    },
+    "client": {
+      "title": "Cliente agy personalizado",
+      "description": "Só é necessário se o cliente Antigravity integrado parar de funcionar. Fica criptografado neste computador.",
+      "custom": "Usando seu cliente personalizado",
+      "bundled": "Usando o cliente integrado"
+    },
+    "errors": {
+      "noSessions": "Nenhuma sessão agy neste arquivo",
+      "database": "Este é um arquivo de banco de dados. Use a exportação JSON.",
+      "unreadable": "Não foi possível ler o arquivo",
+      "clientMissing": "O cliente agy não está instalado. Adicione um personalizado em Configurações, Avançado.",
+      "clientRejected": "O Google recusou o cliente agy. Confira o cliente personalizado em Configurações, Avançado.",
+      "clientInvalid": "Informe um ID de cliente e um segredo válidos",
+      "network": "Não foi possível contatar o Google. O status anterior foi mantido.",
+      "wrongOwner": "A sessão pertence a outra conta e foi removida. Importe de novo.",
+      "notAgy": "Não é uma sessão do Antigravity, por isso foi removida",
+      "banned": "Esta conta está bloqueada. A verificação não resolve, envie uma contestação.",
+      "noSession": "Esta conta não tem sessão agy. Importe uma primeiro.",
+      "noLink": "O Google não enviou um link de verificação. Faça login nesta conta no app Antigravity.",
+      "stillSignedIn": "Esta conta ainda está conectada. Execute o Sync se isso estiver errado.",
+      "failed": "Não foi possível checar (HTTP {{status}}). O status anterior foi mantido."
+    },
+    "import": {
+      "title": "Importar sessões agy",
+      "description": "Lê sessões do Antigravity (agy) da exportação de outra ferramenta para achar contas que o Google pede para verificar. Só e-mail, refresh token e ID do projeto são guardados, criptografados.",
+      "template": "Modelo geral",
+      "downloadTemplate": "Baixar modelo",
+      "paste": "Ou cole refresh tokens, um por linha",
+      "warning": "Este arquivo dá acesso às suas contas. Apague-o depois de importar.",
+      "chooseFile": "Escolher arquivo",
+      "read": "Ler",
+      "found": "Sessões agy encontradas: {{n}}",
+      "done": "Adicionadas: {{added}} · Atualizadas: {{updated}}",
+      "unknownOwner": "Token inválido, dono desconhecido: {{n}}",
+      "notAgy": "Não é sessão agy, ignoradas: {{n}}",
+      "unread": "Não foi possível ler, tente de novo: {{n}}",
+      "deleteFile": "Agora apague o arquivo importado."
+    },
+    "guide": {
+      "omniroute": "1. Abra o painel do OmniRoute. Na barra lateral, em Configuration, clique em \"Storage\".\n2. No cartão Storage, clique em \"Export JSON\".\n3. Escolha aqui o arquivo omniroute-legacy-backup-….json.\nNão use \"Export Database\": esse arquivo não pode ser lido.",
+      "ninerouter": "1. Abra o painel do 9router. No fim da barra lateral, clique em \"Settings\".\n2. No primeiro cartão (Local Mode), clique em \"Download Backup\" e digite a senha do painel.\n3. Escolha aqui o arquivo 9router-backup-….json.",
+      "sub2api": "1. Entre como administrador. Na barra lateral, clique em \"Accounts\".\n2. Clique em \"More Actions\" e depois em \"Export\". Sem contas marcadas, todas as do filtro ativo são exportadas.\n3. Desative \"Include proxies linked to the exported accounts\" e clique em \"Confirm Export\".\n4. Escolha aqui o arquivo sub2api-account-….json.",
+      "manager": "1. No menu superior, clique em \"Accounts\".\n2. Clique em \"Export\". Para exportar só algumas contas, marque-as antes.\n3. Escolha aqui o arquivo antigravity_accounts_….json.",
+      "template": "1. Baixe o modelo e preencha o refresh_token de cada conta. O e-mail pode ficar vazio.\n2. Escolha aqui o arquivo preenchido ou cole refresh tokens abaixo."
+    }
   }
 }

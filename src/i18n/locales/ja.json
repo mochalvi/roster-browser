@@ -5265,5 +5265,96 @@
     "description": "エラーのため Donut のこの部分が停止しました。続けるには再読み込みしてください。エラーはログに記録されています。",
     "reload": "再読み込み",
     "copyDetails": "詳細をコピー"
+  },
+  "agy": {
+    "duplicate": "重複",
+    "notInBrowser": "どのプロファイルにもログインしていません",
+    "checkNote": "停止されておらず agy セッションがあるアカウントは、Google が確認を求めているかを調べるため、そのセッションでもテストします。割り当てを少し使用します。",
+    "summary": {
+      "unique": "一意: {{n}}",
+      "duplicates": "重複: {{n}}",
+      "verify": "要確認: {{n}}",
+      "sessions": "agy セッションあり: {{n}}",
+      "orphans": "アカウントのないセッション: {{n}}"
+    },
+    "filter": {
+      "label": "agy セッションで絞り込む",
+      "all": "すべての agy",
+      "has": "agy セッションあり",
+      "none": "agy セッションなし",
+      "untested": "未テストのセッション",
+      "ended": "終了したセッション",
+      "only": "アカウントのないセッション"
+    },
+    "state": {
+      "unknown": "未テスト",
+      "ok": "OK",
+      "verify": "確認が必要",
+      "banned": "Google により停止",
+      "limited": "割り当て超過",
+      "login": "セッション終了、新しいものをインポートしてください"
+    },
+    "verify": {
+      "button": "確認する",
+      "recheck": "再チェック",
+      "hint": "このアカウントのプロファイルで、このアカウントとして Google の確認ページを開きます。手順はご自身で完了し、その後「再チェック」をクリックしてください。",
+      "opened": "確認ページを開きました",
+      "openedHint": "{{email}} として Google の手順を完了し、「再チェック」をクリックしてください。",
+      "ok": "{{email}} は正常です。確認は不要です",
+      "notDone": "まだ完了していません。もう一度お試しください"
+    },
+    "remove": {
+      "title": "リストから削除",
+      "label": "{{email}} をリストから削除",
+      "description": "{{email}} を、インポート済みの agy セッションとともにこのリストから削除します。Google 側は何も変わりません。再度ログインして Sync を実行すると戻ります。",
+      "confirm": "削除",
+      "done": "{{email}} をリストから削除しました",
+      "help": "ログインが必要なアカウントをリストから外します。再度ログインして Sync を実行すると戻ります。"
+    },
+    "client": {
+      "title": "カスタム agy クライアント",
+      "description": "内蔵の Antigravity クライアントが使えなくなった場合にのみ必要です。このコンピューターに暗号化して保存されます。",
+      "custom": "カスタムクライアントを使用中",
+      "bundled": "内蔵クライアントを使用中"
+    },
+    "errors": {
+      "noSessions": "このファイルに agy セッションはありません",
+      "database": "これはデータベースファイルです。JSON エクスポートを使用してください。",
+      "unreadable": "ファイルを読み取れませんでした",
+      "clientMissing": "agy クライアントがインストールされていません。設定の「詳細」でカスタムクライアントを追加してください。",
+      "clientRejected": "Google が agy クライアントを拒否しました。設定の「詳細」でカスタムクライアントを確認してください。",
+      "clientInvalid": "有効なクライアント ID とシークレットを入力してください",
+      "network": "Google に接続できませんでした。以前の状態を保持します。",
+      "wrongOwner": "別のアカウントのセッションのため削除しました。もう一度インポートしてください。",
+      "notAgy": "Antigravity のセッションではないため削除しました",
+      "banned": "このアカウントは停止されています。確認では解決しないため、異議申し立てを送信してください。",
+      "noSession": "このアカウントには agy セッションがありません。先にインポートしてください。",
+      "noLink": "Google から確認リンクが届きませんでした。Antigravity アプリでこのアカウントにログインしてください。",
+      "stillSignedIn": "このアカウントはまだログイン中です。違う場合は Sync を実行してください。",
+      "failed": "チェックできませんでした (HTTP {{status}})。以前の状態を保持します。"
+    },
+    "import": {
+      "title": "agy セッションをインポート",
+      "description": "他のツールのエクスポートから Antigravity (agy) セッションを読み取り、Google が確認を求めているアカウントを探します。メール、refresh token、プロジェクト ID のみを暗号化して保存します。",
+      "template": "汎用テンプレート",
+      "downloadTemplate": "テンプレートをダウンロード",
+      "paste": "または refresh token を 1 行に 1 つ貼り付け",
+      "warning": "このファイルでアカウントにアクセスできます。インポート後に削除してください。",
+      "chooseFile": "ファイルを選択",
+      "read": "読み取る",
+      "found": "見つかった agy セッション: {{n}}",
+      "done": "追加: {{added}} · 更新: {{updated}}",
+      "unknownOwner": "無効なトークン、所有者不明: {{n}}",
+      "notAgy": "agy セッションではないためスキップ: {{n}}",
+      "unread": "読み取れませんでした。再試行してください: {{n}}",
+      "deleteFile": "インポートしたファイルを削除してください。"
+    },
+    "guide": {
+      "omniroute": "1. OmniRoute のダッシュボードを開き、サイドバーの Configuration にある \"Storage\" をクリックします。\n2. Storage カードで \"Export JSON\" をクリックします。\n3. omniroute-legacy-backup-….json をここで選択します。\n\"Export Database\" は使わないでください。そのファイルは読み取れません。",
+      "ninerouter": "1. 9router のダッシュボードを開き、サイドバーの一番下の \"Settings\" をクリックします。\n2. 一番上のカード (Local Mode) で \"Download Backup\" をクリックし、ダッシュボードのパスワードを入力します。\n3. 9router-backup-….json をここで選択します。",
+      "sub2api": "1. 管理者としてログインし、サイドバーの \"Accounts\" をクリックします。\n2. \"More Actions\"、\"Export\" の順にクリックします。何も選択しない場合、現在のフィルターに一致する全アカウントがエクスポートされます。\n3. \"Include proxies linked to the exported accounts\" をオフにして \"Confirm Export\" をクリックします。\n4. sub2api-account-….json をここで選択します。",
+      "manager": "1. 上部メニューの \"Accounts\" をクリックします。\n2. \"Export\" をクリックします。一部だけの場合は先にアカウントを選択します。\n3. antigravity_accounts_….json をここで選択します。",
+      "template": "1. テンプレートをダウンロードし、各アカウントの refresh_token を入力します。メールは空でも構いません。\n2. 入力したファイルをここで選択するか、下に refresh token を貼り付けます。"
+    }
   }
 }

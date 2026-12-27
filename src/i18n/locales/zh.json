@@ -5265,5 +5265,96 @@
     "description": "Donut 的这一部分因错误而停止。重新加载以继续。错误已记录在日志中。",
     "reload": "重新加载",
     "copyDetails": "复制详细信息"
+  },
+  "agy": {
+    "duplicate": "重复",
+    "notInBrowser": "未在任何配置文件中登录",
+    "checkNote": "未被封禁且有 agy 会话的账号，还会用该会话测试，以查看 Google 是否要求验证。这会占用少量配额。",
+    "summary": {
+      "unique": "唯一：{{n}}",
+      "duplicates": "重复：{{n}}",
+      "verify": "需要验证：{{n}}",
+      "sessions": "有 agy 会话：{{n}}",
+      "orphans": "没有账号的会话：{{n}}"
+    },
+    "filter": {
+      "label": "按 agy 会话筛选",
+      "all": "全部 agy",
+      "has": "有 agy 会话",
+      "none": "无 agy 会话",
+      "untested": "会话未测试",
+      "ended": "会话已结束",
+      "only": "没有账号的会话"
+    },
+    "state": {
+      "unknown": "未测试",
+      "ok": "OK",
+      "verify": "需要验证",
+      "banned": "已被 Google 封禁",
+      "limited": "配额已用完",
+      "login": "会话已结束，请导入新的会话"
+    },
+    "verify": {
+      "button": "验证",
+      "recheck": "重新检查",
+      "hint": "在此账号的配置文件中，以此账号打开 Google 的验证页面。请自行完成步骤，然后点击“重新检查”。",
+      "opened": "已打开验证页面",
+      "openedHint": "请以 {{email}} 完成 Google 的步骤，然后点击“重新检查”。",
+      "ok": "{{email}} 正常，无需验证",
+      "notDone": "尚未完成，请重试"
+    },
+    "remove": {
+      "title": "从列表中移除",
+      "label": "从列表中移除 {{email}}",
+      "description": "{{email}} 及其导入的 agy 会话将从此列表中移除。Google 端不会有任何变化。重新登录该账号并运行 Sync 后，它会重新出现。",
+      "confirm": "移除",
+      "done": "已从列表中移除 {{email}}",
+      "help": "将需要登录的账号移出列表。重新登录并运行 Sync 后，它会重新出现。"
+    },
+    "client": {
+      "title": "自定义 agy 客户端",
+      "description": "仅在内置 Antigravity 客户端失效时需要。加密保存在此电脑上。",
+      "custom": "正在使用自定义客户端",
+      "bundled": "正在使用内置客户端"
+    },
+    "errors": {
+      "noSessions": "此文件中没有 agy 会话",
+      "database": "这是数据库文件。请改用 JSON 导出。",
+      "unreadable": "无法读取文件",
+      "clientMissing": "未安装 agy 客户端。请在设置的“高级”中添加自定义客户端。",
+      "clientRejected": "Google 拒绝了 agy 客户端。请在设置的“高级”中检查自定义客户端。",
+      "clientInvalid": "请输入有效的客户端 ID 和密钥",
+      "network": "无法连接 Google。已保留之前的状态。",
+      "wrongOwner": "该会话属于其他账号，已移除。请重新导入。",
+      "notAgy": "不是 Antigravity 会话，已移除",
+      "banned": "此账号已被封禁。验证无济于事，请提交申诉。",
+      "noSession": "此账号没有 agy 会话。请先导入。",
+      "noLink": "Google 未提供验证链接。请在 Antigravity 应用中登录此账号。",
+      "stillSignedIn": "此账号仍处于登录状态。如果不对，请运行 Sync。",
+      "failed": "无法检查（HTTP {{status}}）。已保留之前的状态。"
+    },
+    "import": {
+      "title": "导入 agy 会话",
+      "description": "从其他工具的导出文件中读取 Antigravity (agy) 会话，以找出 Google 要求验证的账号。仅加密保存邮箱、refresh token 和项目 ID。",
+      "template": "通用模板",
+      "downloadTemplate": "下载模板",
+      "paste": "或粘贴 refresh token，每行一个",
+      "warning": "此文件可访问您的账号。导入后请删除。",
+      "chooseFile": "选择文件",
+      "read": "读取",
+      "found": "找到的 agy 会话：{{n}}",
+      "done": "已添加：{{added}} · 已更新：{{updated}}",
+      "unknownOwner": "令牌已失效，所有者未知：{{n}}",
+      "notAgy": "不是 agy 会话，已跳过：{{n}}",
+      "unread": "无法读取，请重试：{{n}}",
+      "deleteFile": "现在请删除已导入的文件。"
+    },
+    "guide": {
+      "omniroute": "1. 打开 OmniRoute 控制台，在侧边栏的 Configuration 下点击 \"Storage\"。\n2. 在 Storage 卡片上点击 \"Export JSON\"。\n3. 在此选择 omniroute-legacy-backup-….json 文件。\n不要使用 \"Export Database\"：该文件无法读取。",
+      "ninerouter": "1. 打开 9router 控制台，点击侧边栏底部的 \"Settings\"。\n2. 在最上方的卡片 (Local Mode) 中点击 \"Download Backup\"，并输入控制台密码。\n3. 在此选择 9router-backup-….json 文件。",
+      "sub2api": "1. 以管理员身份登录，在侧边栏点击 \"Accounts\"。\n2. 点击 \"More Actions\"，然后点击 \"Export\"。未勾选账号时，会导出符合当前筛选的所有账号。\n3. 关闭 \"Include proxies linked to the exported accounts\"，然后点击 \"Confirm Export\"。\n4. 在此选择 sub2api-account-….json 文件。",
+      "manager": "1. 在顶部菜单点击 \"Accounts\"。\n2. 点击 \"Export\"。如只导出部分账号，请先勾选。\n3. 在此选择 antigravity_accounts_….json 文件。",
+      "template": "1. 下载模板并填写每个账号的 refresh_token。邮箱可留空。\n2. 在此选择填好的文件，或在下方粘贴 refresh token。"
+    }
   }
 }

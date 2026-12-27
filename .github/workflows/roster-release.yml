@@ -82,10 +82,28 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Set up the Antigravity client
+        # Compiled into the app by build.rs; never stored in the repository.
+        shell: bash
+        env:
+          AGY_CLIENTS: ${{ secrets.AGY_CLIENTS }}
+        run: |
+          test -n "$AGY_CLIENTS" || { echo "::error::Secret AGY_CLIENTS is not set"; exit 1; }
+          printf '%s' "$AGY_CLIENTS" > agy-clients.json
+          node -e 'let a;try{a=JSON.parse(require("fs").readFileSync("agy-clients.json","utf8"))}catch{}if(!Array.isArray(a)||!a.length||!a.every(c=>c.clientId&&c.clientSecret)){console.error("::error::Secret AGY_CLIENTS is not valid");process.exit(1)}'
+
       - name: Build installers
         uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0
         with:
           args: --bundles ${{ matrix.bundles }}
+
+      - name: Test the account layer (Linux)
+        # Rust is not compiled on the maintainer's computer, so it is tested here.
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          cd src-tauri
+          cargo test --lib -- agy account_manager antigravity
 
       - name: Upload installers
         uses: actions/upload-artifact@v4

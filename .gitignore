@@ -75,3 +75,10 @@ session-recover.yaml
 AGENTS.md
 CLAUDE.md
 .playwright-mcp/
+
+# Antigravity client (from the AGY_CLIENTS secret) and session exports
+agy-clients.json
+9router-backup-*.json
+omniroute-legacy-backup-*.json
+sub2api-account-*.json
+antigravity_accounts_*.json

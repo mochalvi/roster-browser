@@ -4,6 +4,7 @@
  * (account-view.test.mjs) and the dashboard only wires them to state.
  */
 import type { AccountStatus, GoogleAccount } from "./accounts";
+import type { AgySession } from "./agy";
 
 export type SortKey = "profile" | "email" | "plan" | "antigravity" | "status";
 
@@ -15,6 +16,13 @@ export const ALL = "all";
 export const UNKNOWN_PLAN = "unknown";
 /** The Antigravity filter value for accounts that can be appealed now. */
 export const APPEALABLE = "appealable";
+/** The Antigravity filter values that come from testing the agy session. */
+export const VERIFY = "verify";
+export const LIMITED = "limited";
+/** The filter value for agy sessions whose account is in no browser profile. */
+export const AGY_ONLY = "agyOnly";
+/** The duplicates filter, when on. */
+export const DUPLICATES = "duplicates";
 
 /** A plan of Plus or higher: Free and unread plans are not appealed. */
 export function planIsPaid(plan: string | null): boolean {
@@ -47,6 +55,8 @@ export interface AccountFilters {
   plan: string;
   antigravity: string;
   session: string;
+  agy: string;
+  duplicates: string;
 }
 
 export const NO_FILTERS: AccountFilters = {
@@ -54,7 +64,65 @@ export const NO_FILTERS: AccountFilters = {
   plan: ALL,
   antigravity: ALL,
   session: ALL,
+  agy: ALL,
+  duplicates: ALL,
 };
+
+const emailKey = (email: string) => email.trim().toLowerCase();
+
+/** What the list is compared with, over every account and not just those shown. */
+export interface AccountContext {
+  /** agy sessions by lower-case email. */
+  sessions: Map<string, AgySession>;
+  /** Lower-case emails listed in more than one profile. */
+  duplicates: Set<string>;
+}
+
+export function accountContext(
+  accounts: GoogleAccount[],
+  sessions: AgySession[],
+): AccountContext {
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const { email } of accounts) {
+    const key = emailKey(email);
+    if (seen.has(key)) duplicates.add(key);
+    seen.add(key);
+  }
+  return {
+    sessions: new Map(sessions.map((s) => [emailKey(s.email), s])),
+    duplicates,
+  };
+}
+
+export const sessionOf = (account: GoogleAccount, context: AccountContext) =>
+  context.sessions.get(emailKey(account.email));
+
+export const isDuplicate = (account: GoogleAccount, context: AccountContext) =>
+  context.duplicates.has(emailKey(account.email));
+
+/**
+ * Google asked for a verification. A ban found since then comes first: a
+ * verification does not lift it.
+ */
+export function needsVerification(
+  account: GoogleAccount,
+  context: AccountContext,
+): boolean {
+  return (
+    account.antigravity === "Normal" &&
+    sessionOf(account, context)?.state === "Verify"
+  );
+}
+
+/** agy sessions whose account is not signed in to any profile here. */
+export function sessionsWithoutAccount(
+  accounts: GoogleAccount[],
+  sessions: AgySession[],
+): AgySession[] {
+  const known = new Set(accounts.map((a) => emailKey(a.email)));
+  return sessions.filter((s) => !known.has(emailKey(s.email)));
+}
 
 /**
  * The search box takes several terms at once, separated by commas or line
@@ -112,11 +180,29 @@ function matchesSearch(
   return terms.some((term) => haystack.some((s) => s.includes(term)));
 }
 
-function matchesFilters(account: GoogleAccount, f: AccountFilters): boolean {
+function matchesFilters(
+  account: GoogleAccount,
+  f: AccountFilters,
+  context: AccountContext,
+): boolean {
+  const session = sessionOf(account, context);
+  if (f.duplicates === DUPLICATES && !isDuplicate(account, context)) {
+    return false;
+  }
+  if (f.agy === "has" && !session) return false;
+  if (f.agy === "none" && session) return false;
+  if (f.agy === "untested" && session?.state !== "Unknown") return false;
+  if (f.agy === "ended" && session?.state !== "Login") return false;
+  // Those sessions have no account, so no account row matches.
+  if (f.agy === AGY_ONLY) return false;
   if (f.profileId !== ALL && account.profile_id !== f.profileId) return false;
   if (f.plan !== ALL && (account.plan ?? UNKNOWN_PLAN) !== f.plan) return false;
   if (f.antigravity === APPEALABLE) {
     if (!canAppeal(account)) return false;
+  } else if (f.antigravity === VERIFY) {
+    if (!needsVerification(account, context)) return false;
+  } else if (f.antigravity === LIMITED) {
+    if (session?.state !== "Limited") return false;
   } else if (f.antigravity !== ALL && account.antigravity !== f.antigravity) {
     return false;
   }
@@ -174,6 +260,7 @@ export function visibleAccounts(
   query: string,
   filters: AccountFilters,
   sortKey: SortKey,
+  context: AccountContext = accountContext(accounts, []),
 ): GoogleAccount[] {
   const terms = searchTerms(query);
   const nameOf = (a: GoogleAccount) => profileNames[a.profile_id] ?? "";
@@ -195,7 +282,9 @@ export function visibleAccounts(
   };
   return accounts
     .filter(
-      (a) => matchesFilters(a, filters) && matchesSearch(a, nameOf(a), terms),
+      (a) =>
+        matchesFilters(a, filters, context) &&
+        matchesSearch(a, nameOf(a), terms),
     )
     .sort((a, b) => primary[sortKey](a, b) || byProfile(a, b));
 }

@@ -5,6 +5,20 @@ Roster Browser releases. Download them from
 of [Donut Browser](https://github.com/zhom/donutbrowser); Donut's own history is
 in its repository.
 
+## v0.40.0 (2026-12-27)
+
+- **Import agy sessions** from OmniRoute, 9router, sub2api, Antigravity-Manager
+  or a template. Only the email, refresh token and project ID are kept,
+  encrypted.
+- **Check Antigravity** also tests the agy session of accounts that are not
+  banned, and finds the ones Google wants verified. **Verify** opens Google's
+  page in the right profile, as the right account.
+- New filters: needs verification, out of quota, agy session (has, none, not
+  tested, ended, without account) and duplicate accounts, with totals on top.
+- Accounts that need login can be removed from the list. They come back once
+  signed in again.
+- Settings, Advanced: custom agy client.
+
 ## v0.39.1 (2026-12-11)
 
 - Accounts already appealed (*Appeal sent* or *Appeal stale*) that are still

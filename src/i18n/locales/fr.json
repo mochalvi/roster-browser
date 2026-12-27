@@ -5321,5 +5321,96 @@
     "description": "Cette partie de Donut s'est arrêtée à cause d'une erreur. Rechargez pour continuer. L'erreur figure dans le journal.",
     "reload": "Recharger",
     "copyDetails": "Copier les détails"
+  },
+  "agy": {
+    "duplicate": "Doublon",
+    "notInBrowser": "Connecté dans aucun profil",
+    "checkNote": "Les comptes non bloqués ayant une session agy sont aussi testés avec cette session, pour savoir si Google demande une validation. Cela consomme un peu de leur quota.",
+    "summary": {
+      "unique": "Uniques : {{n}}",
+      "duplicates": "Doublons : {{n}}",
+      "verify": "À valider : {{n}}",
+      "sessions": "Avec session agy : {{n}}",
+      "orphans": "Session sans compte : {{n}}"
+    },
+    "filter": {
+      "label": "Filtrer par session agy",
+      "all": "Toutes les agy",
+      "has": "Avec session agy",
+      "none": "Sans session agy",
+      "untested": "Session non testée",
+      "ended": "Session terminée",
+      "only": "Session sans compte"
+    },
+    "state": {
+      "unknown": "non testée",
+      "ok": "OK",
+      "verify": "Validation requise",
+      "banned": "Bloqué par Google",
+      "limited": "Quota épuisé",
+      "login": "Session terminée, importez-en une nouvelle"
+    },
+    "verify": {
+      "button": "Valider",
+      "recheck": "Revérifier",
+      "hint": "Ouvre la validation de Google dans le profil de ce compte, avec ce compte. Vous effectuez les étapes vous-même, puis cliquez sur « Revérifier ».",
+      "opened": "Validation ouverte",
+      "openedHint": "Effectuez les étapes de Google en tant que {{email}}, puis cliquez sur « Revérifier ».",
+      "ok": "{{email}} est OK, aucune validation nécessaire",
+      "notDone": "Pas encore terminé, réessayez"
+    },
+    "remove": {
+      "title": "Retirer de la liste",
+      "label": "Retirer {{email}} de la liste",
+      "description": "{{email}} est retiré de cette liste, avec sa session agy importée. Rien ne change chez Google. Le compte revient quand vous vous reconnectez et lancez Sync.",
+      "confirm": "Retirer",
+      "done": "{{email}} retiré de la liste",
+      "help": "Retire de la liste un compte à reconnecter. Il revient dès que vous vous reconnectez et lancez Sync."
+    },
+    "client": {
+      "title": "Client agy personnalisé",
+      "description": "Utile seulement si le client Antigravity intégré ne fonctionne plus. Stocké chiffré sur cet ordinateur.",
+      "custom": "Votre client personnalisé est utilisé",
+      "bundled": "Le client intégré est utilisé"
+    },
+    "errors": {
+      "noSessions": "Aucune session agy dans ce fichier",
+      "database": "C'est un fichier de base de données. Utilisez l'export JSON.",
+      "unreadable": "Impossible de lire le fichier",
+      "clientMissing": "Le client agy n'est pas installé. Ajoutez un client personnalisé dans Paramètres, Avancé.",
+      "clientRejected": "Google a refusé le client agy. Vérifiez le client personnalisé dans Paramètres, Avancé.",
+      "clientInvalid": "Saisissez un ID client et un secret valides",
+      "network": "Impossible de joindre Google. L'état précédent est conservé.",
+      "wrongOwner": "La session appartient à un autre compte, elle a été supprimée. Importez-la de nouveau.",
+      "notAgy": "Ce n'est pas une session Antigravity, elle a été supprimée",
+      "banned": "Ce compte est bloqué. La validation n'aide pas, envoyez plutôt un appel.",
+      "noSession": "Ce compte n'a pas de session agy. Importez-en une d'abord.",
+      "noLink": "Google n'a pas envoyé de lien de validation. Connectez-vous à ce compte dans l'application Antigravity.",
+      "stillSignedIn": "Ce compte est encore connecté. Lancez Sync si c'est faux.",
+      "failed": "Vérification impossible (HTTP {{status}}). L'état précédent est conservé."
+    },
+    "import": {
+      "title": "Importer des sessions agy",
+      "description": "Lit les sessions Antigravity (agy) de l'export d'un autre outil pour trouver les comptes que Google demande de valider. Seuls l'e-mail, le refresh token et l'ID de projet sont conservés, chiffrés.",
+      "template": "Modèle général",
+      "downloadTemplate": "Télécharger le modèle",
+      "paste": "Ou collez des refresh tokens, un par ligne",
+      "warning": "Ce fichier donne accès à vos comptes. Supprimez-le après l'import.",
+      "chooseFile": "Choisir un fichier",
+      "read": "Lire",
+      "found": "Sessions agy trouvées : {{n}}",
+      "done": "Ajoutées : {{added}} · Mises à jour : {{updated}}",
+      "unknownOwner": "Jeton non valide, propriétaire inconnu : {{n}}",
+      "notAgy": "Pas une session agy, ignorées : {{n}}",
+      "unread": "Lecture impossible, réessayez : {{n}}",
+      "deleteFile": "Supprimez maintenant le fichier importé."
+    },
+    "guide": {
+      "omniroute": "1. Ouvrez le tableau de bord OmniRoute. Dans la barre latérale, sous Configuration, cliquez sur \"Storage\".\n2. Sur la carte Storage, cliquez sur \"Export JSON\".\n3. Choisissez ici le fichier omniroute-legacy-backup-….json.\nN'utilisez pas \"Export Database\" : ce fichier est illisible ici.",
+      "ninerouter": "1. Ouvrez le tableau de bord 9router. En bas de la barre latérale, cliquez sur \"Settings\".\n2. Sur la première carte (Local Mode), cliquez sur \"Download Backup\" et saisissez le mot de passe du tableau de bord.\n3. Choisissez ici le fichier 9router-backup-….json.",
+      "sub2api": "1. Connectez-vous en administrateur. Dans la barre latérale, cliquez sur \"Accounts\".\n2. Cliquez sur \"More Actions\", puis \"Export\". Sans compte coché, tous les comptes du filtre actif sont exportés.\n3. Désactivez \"Include proxies linked to the exported accounts\", puis cliquez sur \"Confirm Export\".\n4. Choisissez ici le fichier sub2api-account-….json.",
+      "manager": "1. Dans le menu du haut, cliquez sur \"Accounts\".\n2. Cliquez sur \"Export\". Pour n'exporter que certains comptes, cochez-les d'abord.\n3. Choisissez ici le fichier antigravity_accounts_….json.",
+      "template": "1. Téléchargez le modèle et renseignez le refresh_token de chaque compte. L'e-mail peut rester vide.\n2. Choisissez ici le fichier rempli, ou collez des refresh tokens ci-dessous."
+    }
   }
 }

@@ -5265,5 +5265,96 @@
     "description": "Donut'un bu bölümü bir hata nedeniyle durdu. Devam etmek için yeniden yükleyin. Hata günlükte.",
     "reload": "Yeniden yükle",
     "copyDetails": "Ayrıntıları kopyala"
+  },
+  "agy": {
+    "duplicate": "Yinelenen",
+    "notInBrowser": "Hiçbir profilde oturum açık değil",
+    "checkNote": "Engellenmemiş ve agy oturumu olan hesaplar, Google'ın doğrulama isteyip istemediğini görmek için bu oturumla da test edilir. Bu, kotalarından biraz kullanır.",
+    "summary": {
+      "unique": "Benzersiz: {{n}}",
+      "duplicates": "Yinelenen: {{n}}",
+      "verify": "Doğrulama gerekli: {{n}}",
+      "sessions": "agy oturumu olan: {{n}}",
+      "orphans": "Hesabı olmayan oturum: {{n}}"
+    },
+    "filter": {
+      "label": "agy oturumuna göre filtrele",
+      "all": "Tüm agy",
+      "has": "agy oturumu var",
+      "none": "agy oturumu yok",
+      "untested": "Oturum test edilmedi",
+      "ended": "Oturum sona erdi",
+      "only": "Hesabı olmayan oturum"
+    },
+    "state": {
+      "unknown": "test edilmedi",
+      "ok": "OK",
+      "verify": "Doğrulama gerekli",
+      "banned": "Google tarafından engellendi",
+      "limited": "Kota doldu",
+      "login": "Oturum sona erdi, yenisini içe aktarın"
+    },
+    "verify": {
+      "button": "Doğrula",
+      "recheck": "Yeniden denetle",
+      "hint": "Google doğrulamasını bu hesabın profilinde, bu hesapla açar. Adımları siz tamamlar, ardından \"Yeniden denetle\"ye tıklarsınız.",
+      "opened": "Doğrulama açıldı",
+      "openedHint": "Google adımlarını {{email}} olarak tamamlayın, ardından \"Yeniden denetle\"ye tıklayın.",
+      "ok": "{{email}} sorunsuz, doğrulama gerekmiyor",
+      "notDone": "Henüz tamamlanmadı, yeniden deneyin"
+    },
+    "remove": {
+      "title": "Listeden kaldır",
+      "label": "{{email}} hesabını listeden kaldır",
+      "description": "{{email}}, içe aktarılan agy oturumuyla birlikte bu listeden kaldırılır. Google'da hiçbir şey değişmez. Yeniden oturum açıp Sync çalıştırdığınızda hesap geri gelir.",
+      "confirm": "Kaldır",
+      "done": "{{email}} listeden kaldırıldı",
+      "help": "Oturum açılması gereken bir hesabı listeden çıkarır. Yeniden oturum açıp Sync çalıştırdığınızda geri gelir."
+    },
+    "client": {
+      "title": "Özel agy istemcisi",
+      "description": "Yalnızca yerleşik Antigravity istemcisi çalışmaz olursa gerekir. Bu bilgisayarda şifreli saklanır.",
+      "custom": "Özel istemciniz kullanılıyor",
+      "bundled": "Yerleşik istemci kullanılıyor"
+    },
+    "errors": {
+      "noSessions": "Bu dosyada agy oturumu yok",
+      "database": "Bu bir veritabanı dosyası. Bunun yerine JSON dışa aktarımını kullanın.",
+      "unreadable": "Dosya okunamadı",
+      "clientMissing": "agy istemcisi yüklü değil. Ayarlar, Gelişmiş bölümünden özel istemci ekleyin.",
+      "clientRejected": "Google agy istemcisini reddetti. Ayarlar, Gelişmiş bölümündeki özel istemciyi denetleyin.",
+      "clientInvalid": "Geçerli bir istemci kimliği ve gizli anahtar girin",
+      "network": "Google'a ulaşılamadı. Önceki durum korundu.",
+      "wrongOwner": "Oturum başka bir hesaba ait olduğu için kaldırıldı. Yeniden içe aktarın.",
+      "notAgy": "Antigravity oturumu olmadığı için kaldırıldı",
+      "banned": "Bu hesap engelli. Doğrulama işe yaramaz, itiraz gönderin.",
+      "noSession": "Bu hesabın agy oturumu yok. Önce bir oturum içe aktarın.",
+      "noLink": "Google doğrulama bağlantısı göndermedi. Antigravity uygulamasında bu hesapla oturum açın.",
+      "stillSignedIn": "Bu hesabın oturumu hâlâ açık. Yanlışsa Sync çalıştırın.",
+      "failed": "Denetlenemedi (HTTP {{status}}). Önceki durum korundu."
+    },
+    "import": {
+      "title": "agy oturumlarını içe aktar",
+      "description": "Google'ın doğrulanmasını istediği hesapları bulmak için başka bir aracın dışa aktarımından Antigravity (agy) oturumlarını okur. Yalnızca e-posta, refresh token ve proje kimliği şifreli saklanır.",
+      "template": "Genel şablon",
+      "downloadTemplate": "Şablonu indir",
+      "paste": "Ya da her satıra bir refresh token yapıştırın",
+      "warning": "Bu dosya hesaplarınıza erişim sağlar. İçe aktardıktan sonra silin.",
+      "chooseFile": "Dosya seç",
+      "read": "Oku",
+      "found": "Bulunan agy oturumu: {{n}}",
+      "done": "Eklenen: {{added}} · Güncellenen: {{updated}}",
+      "unknownOwner": "Token geçersiz, sahibi bilinmiyor: {{n}}",
+      "notAgy": "agy oturumu değil, atlanan: {{n}}",
+      "unread": "Okunamadı, yeniden deneyin: {{n}}",
+      "deleteFile": "Şimdi içe aktardığınız dosyayı silin."
+    },
+    "guide": {
+      "omniroute": "1. OmniRoute panelini açın. Kenar çubuğunda Configuration altında \"Storage\" öğesine tıklayın.\n2. Storage kartında \"Export JSON\" öğesine tıklayın.\n3. omniroute-legacy-backup-….json dosyasını burada seçin.\n\"Export Database\" kullanmayın: o dosya okunamaz.",
+      "ninerouter": "1. 9router panelini açın. Kenar çubuğunun en altında \"Settings\" öğesine tıklayın.\n2. En üstteki kartta (Local Mode) \"Download Backup\" öğesine tıklayın ve panel parolasını girin.\n3. 9router-backup-….json dosyasını burada seçin.",
+      "sub2api": "1. Yönetici olarak oturum açın. Kenar çubuğunda \"Accounts\" öğesine tıklayın.\n2. \"More Actions\", ardından \"Export\" öğesine tıklayın. Hesap işaretlenmezse etkin filtredeki tüm hesaplar dışa aktarılır.\n3. \"Include proxies linked to the exported accounts\" seçeneğini kapatın ve \"Confirm Export\" öğesine tıklayın.\n4. sub2api-account-….json dosyasını burada seçin.",
+      "manager": "1. Üst menüde \"Accounts\" öğesine tıklayın.\n2. \"Export\" öğesine tıklayın. Yalnızca bazı hesaplar için önce onları işaretleyin.\n3. antigravity_accounts_….json dosyasını burada seçin.",
+      "template": "1. Şablonu indirin ve her hesabın refresh_token değerini girin. E-posta boş kalabilir.\n2. Doldurduğunuz dosyayı burada seçin ya da aşağıya refresh token yapıştırın."
+    }
   }
 }

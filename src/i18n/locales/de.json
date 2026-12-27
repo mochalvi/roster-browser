@@ -5265,5 +5265,96 @@
     "description": "Dieser Teil von Donut wurde wegen eines Fehlers angehalten. Laden Sie neu, um fortzufahren. Der Fehler steht im Protokoll.",
     "reload": "Neu laden",
     "copyDetails": "Details kopieren"
+  },
+  "agy": {
+    "duplicate": "Duplikat",
+    "notInBrowser": "In keinem Profil angemeldet",
+    "checkNote": "Nicht gesperrte Konten mit agy-Sitzung werden zusätzlich mit dieser Sitzung getestet, um zu sehen, ob Google eine Bestätigung verlangt. Das verbraucht etwas Kontingent.",
+    "summary": {
+      "unique": "Eindeutig: {{n}}",
+      "duplicates": "Duplikate: {{n}}",
+      "verify": "Bestätigung nötig: {{n}}",
+      "sessions": "Mit agy-Sitzung: {{n}}",
+      "orphans": "Sitzung ohne Konto: {{n}}"
+    },
+    "filter": {
+      "label": "Nach agy-Sitzung filtern",
+      "all": "Alle agy",
+      "has": "Mit agy-Sitzung",
+      "none": "Ohne agy-Sitzung",
+      "untested": "Sitzung nicht getestet",
+      "ended": "Sitzung beendet",
+      "only": "Sitzung ohne Konto"
+    },
+    "state": {
+      "unknown": "nicht getestet",
+      "ok": "OK",
+      "verify": "Bestätigung nötig",
+      "banned": "Von Google gesperrt",
+      "limited": "Kontingent aufgebraucht",
+      "login": "Sitzung beendet, neue importieren"
+    },
+    "verify": {
+      "button": "Bestätigen",
+      "recheck": "Erneut prüfen",
+      "hint": "Öffnet Googles Bestätigung im Profil dieses Kontos und mit diesem Konto. Du führst die Schritte selbst aus und klickst dann auf „Erneut prüfen“.",
+      "opened": "Bestätigung geöffnet",
+      "openedHint": "Führe Googles Schritte als {{email}} aus und klicke dann auf „Erneut prüfen“.",
+      "ok": "{{email}} ist OK, keine Bestätigung nötig",
+      "notDone": "Noch nicht abgeschlossen, versuche es erneut"
+    },
+    "remove": {
+      "title": "Aus Liste entfernen",
+      "label": "{{email}} aus Liste entfernen",
+      "description": "{{email}} wird samt importierter agy-Sitzung aus dieser Liste entfernt. Bei Google ändert sich nichts. Das Konto erscheint wieder, wenn du dich erneut anmeldest und Sync ausführst.",
+      "confirm": "Entfernen",
+      "done": "{{email}} aus der Liste entfernt",
+      "help": "Nimmt ein Konto, das eine Anmeldung braucht, aus der Liste. Es erscheint wieder, sobald du dich erneut anmeldest und Sync ausführst."
+    },
+    "client": {
+      "title": "Eigener agy-Client",
+      "description": "Nur nötig, wenn der eingebaute Antigravity-Client nicht mehr funktioniert. Wird verschlüsselt auf diesem Computer gespeichert.",
+      "custom": "Dein eigener Client wird verwendet",
+      "bundled": "Der eingebaute Client wird verwendet"
+    },
+    "errors": {
+      "noSessions": "Keine agy-Sitzungen in dieser Datei",
+      "database": "Das ist eine Datenbankdatei. Verwende stattdessen den JSON-Export.",
+      "unreadable": "Die Datei konnte nicht gelesen werden",
+      "clientMissing": "Der agy-Client ist nicht installiert. Füge unter Einstellungen, Erweitert einen eigenen Client hinzu.",
+      "clientRejected": "Google hat den agy-Client abgelehnt. Prüfe den eigenen Client unter Einstellungen, Erweitert.",
+      "clientInvalid": "Gib eine gültige Client-ID und ein Secret ein",
+      "network": "Google war nicht erreichbar. Der bisherige Status bleibt erhalten.",
+      "wrongOwner": "Die Sitzung gehört zu einem anderen Konto und wurde entfernt. Importiere sie erneut.",
+      "notAgy": "Keine Antigravity-Sitzung, daher entfernt",
+      "banned": "Dieses Konto ist gesperrt. Eine Bestätigung hilft nicht, reiche stattdessen einen Einspruch ein.",
+      "noSession": "Dieses Konto hat keine agy-Sitzung. Importiere zuerst eine.",
+      "noLink": "Google hat keinen Bestätigungslink gesendet. Melde dich mit diesem Konto in der Antigravity-App an.",
+      "stillSignedIn": "Dieses Konto ist noch angemeldet. Führe Sync aus, falls das nicht stimmt.",
+      "failed": "Prüfung fehlgeschlagen (HTTP {{status}}). Der bisherige Status bleibt erhalten."
+    },
+    "import": {
+      "title": "agy-Sitzungen importieren",
+      "description": "Liest Antigravity-Sitzungen (agy) aus dem Export eines anderen Tools, um Konten zu finden, die Google bestätigt haben will. Nur E-Mail, Refresh-Token und Projekt-ID werden verschlüsselt gespeichert.",
+      "template": "Allgemeine Vorlage",
+      "downloadTemplate": "Vorlage herunterladen",
+      "paste": "Oder Refresh-Tokens einfügen, eines pro Zeile",
+      "warning": "Diese Datei gewährt Zugriff auf deine Konten. Lösche sie nach dem Import.",
+      "chooseFile": "Datei wählen",
+      "read": "Lesen",
+      "found": "Gefundene agy-Sitzungen: {{n}}",
+      "done": "Hinzugefügt: {{added}} · Aktualisiert: {{updated}}",
+      "unknownOwner": "Token ungültig, Besitzer unbekannt: {{n}}",
+      "notAgy": "Keine agy-Sitzung, übersprungen: {{n}}",
+      "unread": "Nicht lesbar, versuche es erneut: {{n}}",
+      "deleteFile": "Lösche jetzt die importierte Datei."
+    },
+    "guide": {
+      "omniroute": "1. Öffne das OmniRoute-Dashboard. Klicke in der Seitenleiste unter Configuration auf \"Storage\".\n2. Klicke auf der Karte Storage auf \"Export JSON\".\n3. Wähle hier die Datei omniroute-legacy-backup-….json.\nVerwende nicht \"Export Database\": Diese Datei kann nicht gelesen werden.",
+      "ninerouter": "1. Öffne das 9router-Dashboard. Klicke ganz unten in der Seitenleiste auf \"Settings\".\n2. Klicke auf der obersten Karte (Local Mode) auf \"Download Backup\" und gib das Dashboard-Passwort ein.\n3. Wähle hier die Datei 9router-backup-….json.",
+      "sub2api": "1. Melde dich als Admin an. Klicke in der Seitenleiste auf \"Accounts\".\n2. Klicke auf \"More Actions\", dann auf \"Export\". Ohne Auswahl werden alle Konten des aktiven Filters exportiert.\n3. Schalte \"Include proxies linked to the exported accounts\" aus und klicke auf \"Confirm Export\".\n4. Wähle hier die Datei sub2api-account-….json.",
+      "manager": "1. Klicke im oberen Menü auf \"Accounts\".\n2. Klicke auf \"Export\". Für einzelne Konten wähle sie vorher aus.\n3. Wähle hier die Datei antigravity_accounts_….json.",
+      "template": "1. Lade die Vorlage herunter und trage den refresh_token jedes Kontos ein. Die E-Mail darf leer bleiben.\n2. Wähle hier die ausgefüllte Datei oder füge unten Refresh-Tokens ein."
+    }
   }
 }
