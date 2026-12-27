@@ -342,26 +342,30 @@ pub async fn list_agy_sessions() -> Result<Vec<crate::agy::AgySessionInfo>, Stri
   crate::agy::list_info()
 }
 
+/// Read fresh before each use, since a profile can get a proxy at any time. An
+/// account counts as direct only if every profile listing it, removed rows
+/// included, is still there and has no proxy or VPN.
 fn routed_accounts() -> Result<crate::agy::RoutedAccounts, String> {
-  let routed: std::collections::HashSet<String> = ProfileManager::instance()
+  let profiles = ProfileManager::instance()
     .list_profiles()
-    .map_err(|e| e.to_string())?
-    .into_iter()
-    .filter(|p| p.proxy_id.is_some() || p.vpn_id.is_some())
+    .map_err(|e| e.to_string())?;
+  let direct: std::collections::HashSet<String> = profiles
+    .iter()
+    .filter(|p| p.proxy_id.is_none() && p.vpn_id.is_none())
     .map(|p| p.id.to_string())
     .collect();
-  let (behind, direct): (Vec<_>, Vec<_>) = AccountManager::instance()
-    .list()?
+  let (in_direct, elsewhere): (Vec<_>, Vec<_>) = AccountManager::instance()
+    .list_with_removed()?
     .into_iter()
-    .partition(|a| routed.contains(&a.profile_id));
+    .partition(|a| direct.contains(&a.profile_id));
   let mut direct_only: std::collections::HashSet<String> =
-    direct.iter().map(|a| a.email.to_lowercase()).collect();
-  for account in &behind {
+    in_direct.iter().map(|a| a.email.to_lowercase()).collect();
+  for account in &elsewhere {
     direct_only.remove(&account.email.to_lowercase());
   }
   Ok(crate::agy::RoutedAccounts {
     direct_only,
-    any: !routed.is_empty(),
+    any: direct.len() < profiles.len(),
   })
 }
 
@@ -572,7 +576,6 @@ pub async fn check_antigravity(
   // One session serves every profile its account is in, so it is tested once.
   let mut agy_tested = std::collections::HashSet::new();
   let has_agy_client = !crate::agy::clients().is_empty();
-  let routed = routed_accounts()?;
 
   for (i, account) in accounts.iter().enumerate() {
     if ANTIGRAVITY_CANCEL.load(Ordering::SeqCst) {
@@ -603,7 +606,7 @@ pub async fn check_antigravity(
     let not_banned = result
       .as_ref()
       .is_ok_and(|a| a.antigravity == AntigravityStatus::Normal)
-      && routed.may_ask(Some(&account.email));
+      && routed_accounts().is_ok_and(|r| r.may_ask(Some(&account.email)));
     let agy_error =
       if not_banned && has_agy_client && agy_tested.insert(account.email.to_lowercase()) {
         crate::agy::check(&account.email, crate::proxy_manager::now_secs())

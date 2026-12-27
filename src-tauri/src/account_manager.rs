@@ -465,6 +465,12 @@ impl AccountManager {
     Ok(visible(self.load()?.accounts))
   }
 
+  /// Every stored account, those removed from the list too.
+  pub fn list_with_removed(&self) -> Result<Vec<GoogleAccount>, String> {
+    let _g = self.lock.lock().unwrap_or_else(|p| p.into_inner());
+    Ok(self.load()?.accounts)
+  }
+
   /// Take an account whose session has ended off the list. Nothing is changed
   /// at Google or in the browser profile.
   pub fn hide(&self, account_id: &str) -> Result<GoogleAccount, String> {

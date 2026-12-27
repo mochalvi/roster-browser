@@ -352,6 +352,9 @@ pub struct RoutedAccounts {
 impl RoutedAccounts {
   /// Sync skips routed profiles, so an account Roster does not know, or a token
   /// with no email, may well be in one: with any such profile it is refused.
+  ///
+  /// shortcut: an email named by the file is believed, since only Google could
+  /// confirm it. Upgrade: send these requests through the profile's proxy.
   pub fn may_ask(&self, email: Option<&str>) -> bool {
     !self.any || email.is_some_and(|e| self.direct_only.contains(&e.to_lowercase()))
   }
