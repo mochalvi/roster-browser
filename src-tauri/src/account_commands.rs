@@ -365,7 +365,8 @@ fn routed_accounts() -> Result<crate::agy::RoutedAccounts, String> {
   }
   Ok(crate::agy::RoutedAccounts {
     direct_only,
-    any: direct.len() < profiles.len(),
+    // An account whose profile is missing or unreadable may have had a proxy.
+    any: direct.len() < profiles.len() || !elsewhere.is_empty(),
   })
 }
 
