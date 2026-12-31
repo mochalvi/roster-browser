@@ -103,7 +103,7 @@ jobs:
         shell: bash
         run: |
           cd src-tauri
-          cargo test --lib -- agy account_manager antigravity
+          cargo test --lib -- agy account_manager antigravity cookie_manager
 
       - name: Upload installers
         uses: actions/upload-artifact@v4

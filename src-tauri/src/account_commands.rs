@@ -208,30 +208,23 @@ async fn fetch_plan(
 
 /// The profile's google.com cookies as one `Cookie` header value.
 async fn google_cookie_header(profile_id: &str) -> Result<String, String> {
-  let pid = profile_id.to_string();
-  let result = tokio::task::spawn_blocking(move || {
-    crate::cookie_manager::CookieManager::read_cookies(&pid)
-  })
-  .await
-  .map_err(|e| e.to_string())??;
+  let cookies = crate::cookie_manager::CookieManager::read_cookies_live(profile_id).await?;
 
   // Build the Cookie header from google.com cookies, deduping by name (the same
   // auth cookie appears under several google subdomains). Header values must be
   // ASCII, so a stray binary value is skipped rather than breaking the request.
   let mut jar: std::collections::BTreeMap<String, String> = std::collections::BTreeMap::new();
-  for domain in &result.domains {
+  for cookie in &cookies {
     // Browser-style domain match: only genuine google.com hosts, so a lookalike
     // cookie (e.g. "google.com.evil.example") is never merged in and sent along.
-    let host = domain.domain.trim_start_matches('.');
+    let host = cookie.domain.trim_start_matches('.');
     if host != "google.com" && !host.ends_with(".google.com") {
       continue;
     }
-    for cookie in &domain.cookies {
-      if cookie.value.is_empty() || !cookie.name.is_ascii() || !cookie.value.is_ascii() {
-        continue;
-      }
-      jar.insert(cookie.name.clone(), cookie.value.clone());
+    if cookie.value.is_empty() || !cookie.name.is_ascii() || !cookie.value.is_ascii() {
+      continue;
     }
+    jar.insert(cookie.name.clone(), cookie.value.clone());
   }
   if jar.is_empty() {
     return Err("NO_GOOGLE_COOKIES".to_string());

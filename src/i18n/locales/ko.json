@@ -5331,7 +5331,8 @@
       "noSession": "이 계정에는 agy 세션이 없습니다. 먼저 가져오세요.",
       "noLink": "Google이 인증 링크를 보내지 않았습니다. Antigravity 앱에서 이 계정으로 로그인하세요.",
       "stillSignedIn": "아직 로그인된 계정입니다. 사실과 다르면 Sync를 실행하세요.",
-      "failed": "확인할 수 없습니다(HTTP {{status}}). 이전 상태를 유지합니다."
+      "failed": "확인할 수 없습니다(HTTP {{status}}). 이전 상태를 유지합니다.",
+      "browserBusy": "브라우저가 시작 중이거나 종료 중입니다. 잠시 후 다시 시도하세요."
     },
     "import": {
       "title": "agy 세션 가져오기",

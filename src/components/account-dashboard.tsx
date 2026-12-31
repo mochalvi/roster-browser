@@ -203,6 +203,7 @@ const RUN_ERRORS: Record<string, string> = {
   NEEDS_LOGIN: "session needs a fresh login",
   ACCOUNT_MISMATCH: "account order changed, run Sync first",
   PROXY_ROUTING_NOT_SUPPORTED: "proxied profile, skipped",
+  COOKIES_BUSY: "browser is starting or closing, try again",
   NO_GOOGLE_COOKIES: "no Google session in this profile",
   UNEXPECTED_RESPONSE: "Google answered in an unexpected format",
   ANTIGRAVITY_RUN_IN_PROGRESS: "a check or appeal is already running",

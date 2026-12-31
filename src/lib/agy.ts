@@ -74,6 +74,7 @@ const ERROR_KEYS: Record<string, string> = {
   AGY_ACCOUNT_BANNED: "agy.errors.banned",
   AGY_NO_SESSION: "agy.errors.noSession",
   AGY_NO_LINK: "agy.errors.noLink",
+  COOKIES_BUSY: "agy.errors.browserBusy",
   ACCOUNT_STILL_SIGNED_IN: "agy.errors.stillSignedIn",
 };
 

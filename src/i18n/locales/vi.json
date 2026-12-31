@@ -5331,7 +5331,8 @@
       "noSession": "Tài khoản này không có phiên agy. Hãy nhập trước.",
       "noLink": "Google không gửi liên kết xác minh. Hãy đăng nhập tài khoản này trong ứng dụng Antigravity.",
       "stillSignedIn": "Tài khoản này vẫn đang đăng nhập. Chạy Sync nếu không đúng.",
-      "failed": "Không kiểm tra được (HTTP {{status}}). Trạng thái trước đó được giữ nguyên."
+      "failed": "Không kiểm tra được (HTTP {{status}}). Trạng thái trước đó được giữ nguyên.",
+      "browserBusy": "Trình duyệt đang mở hoặc đang đóng. Hãy thử lại sau giây lát."
     },
     "import": {
       "title": "Nhập phiên agy",

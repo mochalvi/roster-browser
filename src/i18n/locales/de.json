@@ -5331,7 +5331,8 @@
       "noSession": "Dieses Konto hat keine agy-Sitzung. Importiere zuerst eine.",
       "noLink": "Google hat keinen Bestätigungslink gesendet. Melde dich mit diesem Konto in der Antigravity-App an.",
       "stillSignedIn": "Dieses Konto ist noch angemeldet. Führe Sync aus, falls das nicht stimmt.",
-      "failed": "Prüfung fehlgeschlagen (HTTP {{status}}). Der bisherige Status bleibt erhalten."
+      "failed": "Prüfung fehlgeschlagen (HTTP {{status}}). Der bisherige Status bleibt erhalten.",
+      "browserBusy": "Der Browser startet oder wird geschlossen. Versuche es gleich noch einmal."
     },
     "import": {
       "title": "agy-Sitzungen importieren",

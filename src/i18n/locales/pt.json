@@ -5387,7 +5387,8 @@
       "noSession": "Esta conta não tem sessão agy. Importe uma primeiro.",
       "noLink": "O Google não enviou um link de verificação. Faça login nesta conta no app Antigravity.",
       "stillSignedIn": "Esta conta ainda está conectada. Execute o Sync se isso estiver errado.",
-      "failed": "Não foi possível checar (HTTP {{status}}). O status anterior foi mantido."
+      "failed": "Não foi possível checar (HTTP {{status}}). O status anterior foi mantido.",
+      "browserBusy": "O navegador está abrindo ou fechando. Tente de novo em instantes."
     },
     "import": {
       "title": "Importar sessões agy",

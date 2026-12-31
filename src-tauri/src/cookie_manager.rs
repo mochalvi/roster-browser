@@ -688,6 +688,105 @@ impl CookieManager {
     })
   }
 
+  /// A profile's cookies, whether its browser is open or closed. An open
+  /// browser locks its cookie file on Windows, so it is asked directly; a
+  /// closed one is read from the file. Between the two (starting, closing)
+  /// neither answers, so it is tried again for a few seconds.
+  pub async fn read_cookies_live(profile_id: &str) -> Result<Vec<UnifiedCookie>, String> {
+    let uuid = uuid::Uuid::parse_str(profile_id).map_err(|_| "PROFILE_NOT_FOUND".to_string())?;
+    let profile = ProfileManager::instance()
+      .lookup_profile(&uuid)
+      .map_err(|e| e.to_string())?
+      .ok_or("PROFILE_NOT_FOUND")?;
+    let path = crate::ephemeral_dirs::get_effective_profile_path(
+      &profile,
+      &ProfileManager::instance().get_profiles_dir(),
+    );
+    for attempt in 0..5 {
+      if attempt > 0 {
+        tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+      }
+      let running = crate::wayfern_manager::WayfernManager::instance()
+        .find_wayfern_by_profile(&path.to_string_lossy())
+        .await;
+      if let Some(port) = running.and_then(|browser| browser.cdp_port) {
+        if let Some(cookies) = Self::cookies_from_browser(port).await {
+          return Ok(cookies);
+        }
+      }
+      let id = profile_id.to_string();
+      let read = tokio::task::spawn_blocking(move || Self::read_cookies(&id))
+        .await
+        .map_err(|e| e.to_string())?;
+      match read {
+        Ok(result) => return Ok(result.domains.into_iter().flat_map(|d| d.cookies).collect()),
+        Err(e) if Self::is_locked(&e) => {}
+        Err(e) => return Err(e),
+      }
+    }
+    Err("COOKIES_BUSY".to_string())
+  }
+
+  /// Whether a read failed because a browser holds the cookie file.
+  fn is_locked(error: &str) -> bool {
+    error.contains("unable to open database file") || error.contains("locked")
+  }
+
+  /// The cookies of the browser listening on this computer's `port`.
+  async fn cookies_from_browser(port: u16) -> Option<Vec<UnifiedCookie>> {
+    let version: Value = reqwest::Client::new()
+      .get(format!("http://127.0.0.1:{port}/json/version"))
+      .timeout(std::time::Duration::from_secs(3))
+      .send()
+      .await
+      .ok()?
+      .json()
+      .await
+      .ok()?;
+    let result = crate::wayfern_manager::WayfernManager::instance()
+      .send_cdp_command(
+        version.get("webSocketDebuggerUrl")?.as_str()?,
+        "Storage.getCookies",
+        serde_json::json!({}),
+      )
+      .await
+      .ok()?;
+    Self::parse_browser_cookies(&result)
+  }
+
+  /// The answer to `Storage.getCookies`. Partitioned cookies belong to a site
+  /// embedded in another one, so they are left out.
+  fn parse_browser_cookies(result: &Value) -> Option<Vec<UnifiedCookie>> {
+    let flag = |cookie: &Value, name: &str| cookie[name].as_bool().unwrap_or(false);
+    Some(
+      result
+        .get("cookies")?
+        .as_array()?
+        .iter()
+        .filter(|cookie| cookie.get("partitionKey").is_none())
+        .filter_map(|cookie| {
+          Some(UnifiedCookie {
+            name: cookie["name"].as_str()?.to_string(),
+            value: cookie["value"].as_str()?.to_string(),
+            domain: cookie["domain"].as_str()?.to_string(),
+            path: cookie["path"].as_str().unwrap_or("/").to_string(),
+            expires: cookie["expires"].as_f64().unwrap_or(0.0).max(0.0) as i64,
+            is_secure: flag(cookie, "secure"),
+            is_http_only: flag(cookie, "httpOnly"),
+            same_site: match cookie["sameSite"].as_str() {
+              Some("None") => 0,
+              Some("Lax") => 1,
+              Some("Strict") => 2,
+              _ => -1,
+            },
+            creation_time: 0,
+            last_accessed: 0,
+          })
+        })
+        .collect(),
+    )
+  }
+
   /// Open the cookie SQLite database read-only without acquiring any lock.
   ///
   /// `immutable=1` tells SQLite the file will not change during the read,
@@ -1252,6 +1351,40 @@ mod tests {
     };
     ProfileManager::instance().save_profile(&sealed).unwrap();
     assert!(CookieManager::read_stats(&sealed.id.to_string()).is_err());
+  }
+
+  #[test]
+  fn reads_the_cookies_an_open_browser_reports() {
+    let cookies = CookieManager::parse_browser_cookies(&serde_json::json!({ "cookies": [
+      { "name": "SID", "value": "a", "domain": ".google.com", "path": "/", "expires": 1798718757.578,
+        "httpOnly": true, "secure": true, "session": false, "sameSite": "Lax" },
+      { "name": "OSID", "value": "b", "domain": "antigravity.google.com", "path": "/", "expires": -1 },
+      { "name": "SID", "value": "c", "domain": ".google.com", "path": "/", "expires": -1,
+        "partitionKey": { "topLevelSite": "https://example.com", "hasCrossSiteAncestor": true } },
+    ] }))
+    .unwrap();
+    let read: Vec<_> = cookies
+      .iter()
+      .map(|c| (c.name.as_str(), c.value.as_str(), c.domain.as_str()))
+      .collect();
+    assert_eq!(
+      read,
+      [
+        ("SID", "a", ".google.com"),
+        ("OSID", "b", "antigravity.google.com")
+      ]
+    );
+    assert_eq!((cookies[0].expires, cookies[1].expires), (1798718757, 0));
+    assert!(CookieManager::parse_browser_cookies(&serde_json::json!({})).is_none());
+  }
+
+  #[test]
+  fn a_cookie_file_held_by_the_browser_is_worth_another_try() {
+    assert!(CookieManager::is_locked(
+      "Failed to open database: unable to open database file: C:\\x\\Cookies"
+    ));
+    assert!(CookieManager::is_locked("database is locked"));
+    assert!(!CookieManager::is_locked("Profile not found: x"));
   }
 
   // Known-answer vectors, sealed outside this code base from the plaintext

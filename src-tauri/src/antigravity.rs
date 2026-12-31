@@ -209,27 +209,19 @@ pub fn status_after_submit(outcome: SubmitOutcome, now: u64) -> (AntigravityStat
 /// of that host and domain cookies of it or a parent (`.google.com`). A
 /// host-specific cookie wins over a parent-domain one of the same name.
 pub async fn cookie_header(profile_id: &str) -> Result<String, String> {
-  let pid = profile_id.to_string();
-  let result =
-    tokio::task::spawn_blocking(move || crate::cookie_manager::CookieManager::read_cookies(&pid))
-      .await
-      .map_err(|e| e.to_string())??;
+  let cookies = crate::cookie_manager::CookieManager::read_cookies_live(profile_id).await?;
   let mut jar: std::collections::BTreeMap<String, (usize, String)> = Default::default();
-  for domain in &result.domains {
-    for cookie in &domain.cookies {
-      let d = cookie.domain.trim_start_matches('.');
-      let matches =
-        d == HOST || (cookie.domain.starts_with('.') && HOST.ends_with(&format!(".{d}")));
-      if !matches || cookie.value.is_empty() || !cookie.name.is_ascii() || !cookie.value.is_ascii()
-      {
-        continue;
-      }
-      let specificity = d.len();
-      match jar.get(&cookie.name) {
-        Some((s, _)) if *s >= specificity => {}
-        _ => {
-          jar.insert(cookie.name.clone(), (specificity, cookie.value.clone()));
-        }
+  for cookie in &cookies {
+    let d = cookie.domain.trim_start_matches('.');
+    let matches = d == HOST || (cookie.domain.starts_with('.') && HOST.ends_with(&format!(".{d}")));
+    if !matches || cookie.value.is_empty() || !cookie.name.is_ascii() || !cookie.value.is_ascii() {
+      continue;
+    }
+    let specificity = d.len();
+    match jar.get(&cookie.name) {
+      Some((s, _)) if *s >= specificity => {}
+      _ => {
+        jar.insert(cookie.name.clone(), (specificity, cookie.value.clone()));
       }
     }
   }

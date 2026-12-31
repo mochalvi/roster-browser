@@ -5331,7 +5331,8 @@
       "noSession": "此账号没有 agy 会话。请先导入。",
       "noLink": "Google 未提供验证链接。请在 Antigravity 应用中登录此账号。",
       "stillSignedIn": "此账号仍处于登录状态。如果不对，请运行 Sync。",
-      "failed": "无法检查（HTTP {{status}}）。已保留之前的状态。"
+      "failed": "无法检查（HTTP {{status}}）。已保留之前的状态。",
+      "browserBusy": "浏览器正在启动或关闭。请稍后重试。"
     },
     "import": {
       "title": "导入 agy 会话",

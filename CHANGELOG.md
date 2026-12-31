@@ -5,6 +5,12 @@ Roster Browser releases. Download them from
 of [Donut Browser](https://github.com/zhom/donutbrowser); Donut's own history is
 in its repository.
 
+## v0.40.1 (2026-12-31)
+
+- Fixed **Verify**, **Check again**, **Check Antigravity**, appeals and **Sync**
+  failing with "Failed to open database" while the account's browser profile is
+  open, for example after verifying another account in the same profile.
+
 ## v0.40.0 (2026-12-27)
 
 - **Import agy sessions** from OmniRoute, 9router, sub2api, Antigravity-Manager

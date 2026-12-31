@@ -5331,7 +5331,8 @@
       "noSession": "This account has no agy session. Import one first.",
       "noLink": "Google sent no verification link. Sign in to this account in the Antigravity app.",
       "stillSignedIn": "This account is still signed in. Run Sync if that is wrong.",
-      "failed": "Could not check (HTTP {{status}}). The previous status is kept."
+      "failed": "Could not check (HTTP {{status}}). The previous status is kept.",
+      "browserBusy": "The browser is starting or closing. Try again in a moment."
     },
     "import": {
       "title": "Import agy sessions",
